@@ -1,3 +1,65 @@
 \chapter{Kernel Modules}
 \label{ch:modules}
-\todo{Specify module format, loading, initialization, exports, slots, dependencies, and unload behavior.}
+
+\index{kernel module}
+\index{80-column console}
+\index{1581}
+\index{fast 1541 module}
+\index{UCI}
+
+Kernel modules add optional system facilities without keeping every driver and extension resident all the time. Breadbox 0.2 uses modules for the 80-column console, optional disk support, the fast 1541 block path, and Ultimate file storage. The standard kernel and shell remain useful when those modules are absent.
+
+\section{List, load, and unload}
+
+The \cmd{mod} program manages modules stored below \path{/lib/km}:
+
+\begin{lstlisting}
+mod ls
+mod load /lib/km/d81
+mod ls
+mod unload SLOT
+\end{lstlisting}
+
+Replace \cmd{SLOT} with the actual slot number shown by \cmd{mod ls}; slot assignments depend on load order. Do not assume that a particular module always occupies the same slot.
+
+\cmd{mod ls} lists the loaded module slots and their names. \cmd{mod load PATH} loads a module from the supplied path. \cmd{mod unload SLOT} unloads the module in the slot reported by the listing. Loading and unloading through \cmd{mod} require root permission.
+
+A module consumes pages from the system's user memory pool. A load can fail if the module's memory requirements cannot be met, if another component is using pages it needs, or if the module is not compatible with the running kernel. An error such as \cmd{ENOMEM} or \cmd{ENODEV} describes a failed initialisation; it does not necessarily mean that the module file is missing.
+
+\section{Modules supplied with 0.2}
+
+The 0.2 release image includes the following module facilities. Some are loaded only when their subsystem needs them; \cmd{fast} is included only in builds made with \cmd{JIFFY=1}:
+
+\begin{description}
+  \item[\cmd{con80}] The optional software-rendered 80-column by 25-row console. The supported activation method is the boot setting \path{/etc/con80}; see \Cref{ch:tools,ch:hardware}.
+  \item[\cmd{d81}] 1581 geometry for c64fs data volumes. Load it before mounting or formatting a 1581 c64fs disk. It does not make ordinary CBM DOS 1581 disks mountable and does not make a 1581 bootable.
+  \item[\cmd{fast}] A drive-side block-transfer path for c64fs on a 1541. It requires a kernel built with \cmd{JIFFY=1}. It is not a general acceleration layer for CBM DOS volumes.
+  \item[\cmd{cbm}] Filesystem support for ordinary CBM DOS disks. It is used when the system mounts that filesystem.
+  \item[\cmd{uci}] The Ultimate Command Interface filesystem. It is loaded when \cmd{mount uci} is requested and released when that mount is removed.
+  \item[\cmd{eject}] Support for the single-drive disk-swap operation. The \cmd{eject} command loads this module on demand when a suitable REU cache is available; the workflow requires at least a 256 KB REU.
+  \item[\cmd{hello}] A small demonstration module shipped with the image. It is useful for seeing the module loader's initialisation and finalisation behavior.
+\end{description}
+
+\section{Modules with managed lifetimes}
+
+Some modules are owned by the subsystem that needs them. The CBM DOS driver is loaded when a CBM DOS volume is mounted and released when no such mount needs it. UCI is similar: \cmd{mount uci /u} loads its module, and \cmd{umount /u} releases it. Do not use \cmd{mod unload} to remove a filesystem module while a volume is mounted. The kernel refuses an unload when a live mount still depends on that driver.
+
+The \cmd{d81} module must be loaded before a 1581 c64fs volume is mounted or formatted. Keep it loaded until the 1581 volume has been unmounted. The \cmd{fast} module installs hooks in the block-transfer path for eligible c64fs 1541 drives; unloading it restores the normal path. Ordinary CBM DOS access continues through the standard path.
+
+The \cmd{eject} module is loaded by the \cmd{eject} command and remains active while the boot disk is out. Its finaliser refuses an unload while the disk is ejected; after \cmd{reattach}, the module can be unloaded normally. The experimental \cmd{1581} acceleration module is a \cmd{LAB=1} build feature and is not part of the standard 0.2 image. It is distinct from the standard \cmd{d81} geometry module.
+
+\section{The 80-column console}
+
+The 80-column console is a boot-time configuration, not a general live mode switch. Put \cmd{1} in \path{/etc/con80} and reboot. The initial process loads the module before the shell is started, leaving the required memory pages available. Loading it later from a normal shell usually fails because the shell's own program image occupies part of the required pool region.
+
+When loaded, the module redirects the kernel's console entry points to the 80-column renderer. Unloading it restores the 40-column renderer. The display is software-rendered on the C64, so scrolling is slower than the standard console on a 1 MHz machine. The module does not require an REU or an Ultimate.
+
+\section{Compatibility and failure}
+
+A module is linked against the kernel API exported by a particular build. The module loader checks the API identity before initialising it. A module from a different kernel build may be refused even if its filename and general purpose look correct. Keep the modules that ship with a disk image together with that image's kernel.
+
+A failed module initialisation should leave the normal system available. Check the module's hardware requirements, whether its required build option was enabled, whether a mounted filesystem still owns it, and whether enough free memory remains. For the 0.2 module requirements and hardware limits, see \Cref{ch:hardware} and \Cref{app:configuration}.
+
+\begin{underhood}
+A module is a relocatable CX image with an initialisation entry point, a finalisation entry point, and the kernel API identity expected by that module. The loader places modules from the high end of the user pool, away from ordinary program allocations. The kernel keeps a bounded module-slot table. The module's finaliser restores hooks or releases resources when it is unloaded.
+\end{underhood}

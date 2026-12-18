@@ -1,3 +1,63 @@
-\chapter{Hardware Configurations}
+\chapter{Hardware and Compatibility}
 \label{ch:hardware}
-\todo{Document Classic, REU-expanded, and Ultimate/UCI configurations, detection, compatibility, safe operation, and measured limitations.}
+
+\index{STOCK C64}
+\index{STOCK 1541}
+\index{REU}
+\index{C64 Ultimate}
+\index{PAL and NTSC}
+
+Breadbox 0.2 is designed around the Commodore 64 and a 1541-compatible disk drive. Optional hardware adds capabilities, but the baseline remains a STOCK C64 and STOCK 1541. This chapter separates what is required to run the system from what is required for particular features.
+
+\section{Minimum configuration}
+
+\begin{tabularx}{\textwidth}{@{}l l X@{}}
+\toprule
+Hardware & Status & What it provides \\
+\midrule
+STOCK C64 & Required & CPU, memory, display, keyboard, IEC host. \\
+STOCK 1541 & Required for disk boot & Boot disk and persistent block storage. \\
+REU & Optional & Volatile \path{/tmp}, boot-drive block cache, and single-drive disk swapping when at least 256 KB is installed. \\
+C64 Ultimate & Optional; recommended & UCI v1 file storage and Ultimate-specific CPU-speed controls. It can emulate a 1541 drive. \\
+1581 & Optional & c64fs data volumes on devices 9--11 when \cmd{d81} is loaded. Not a boot drive. \\
+1571 & Not a physical support claim & Tested in emulation only. \\
+\bottomrule
+\end{tabularx}
+
+A system without an REU still has the normal boot filesystem and command shell. \path{/tmp} is then an ordinary directory on the boot disk, not a RAM disk. Without an Ultimate, UCI and Ultimate Turbo Registers are unavailable; the stock system remains usable.
+
+\section{REU requirements}
+
+An REU is divided between the volatile RAM filesystem and the boot-drive block cache. The cache uses the top three 64 KB banks. With fewer than four banks, the kernel has no room for the cache. A 256 KB REU provides a 64 KB \path{/tmp} volume plus the three-bank cache. Up to eight banks can be used for \path{/tmp}; the maximum RAM disk is 512 KB.
+
+The single-drive \cmd{eject}/\cmd{reattach} workflow requires the cache and therefore an REU of at least 256 KB. A smaller REU can still provide \path{/tmp}, but it cannot make the boot drive available for a disk swap.
+
+\section{C64 Ultimate features}
+
+On a C64 Ultimate with the Command Interface enabled, mount UCI v1 with \cmd{mount uci /u}. It exposes the Ultimate's file tree through ordinary Breadbox file operations. It is a file-storage interface, not networking. UCI v1 has name, size, and transfer-reporting limits; see \Cref{ch:storage} before relying on copies.
+
+The \cmd{turbo} command controls the Ultimate's Turbo Registers feature. It has no effect on a stock C64 and does not make IEC transfers independent of drive timing. Use the normal disk path and the supported drive protocol; do not assume that a faster C64 clock automatically accelerates a disk operation.
+
+The Ultimate's emulated 1541 drive is useful for disk-image workflows. It is not identical to a physical drive with a JiffyDOS ROM, and the known physical JiffyDOS write/format issue described in \Cref{ch:iec} does not apply to the Ultimate's emulated drive.
+
+\section{80-column display}
+
+The optional \cmd{con80} module provides an 80-column by 25-row text display using a software-rendered bitmap. It does not require an REU or an Ultimate. Configure it before boot by creating \path{/etc/con80} containing \cmd{1} and rebooting. The initial process loads the module before the shell starts.
+
+The C64 keyboard cannot type every glyph that the 80-column font can display. Braces and tilde can be displayed but cannot be typed from the C64 keyboard; backtick does not display. Scrolling is slower than the 40-column console on a 1 MHz C64 because the bitmap renderer is software-driven.
+
+\section{Drive and ROM considerations}
+
+A standard 1541 is the baseline drive. A drive with JiffyDOS can use the JiffyDOS byte protocol automatically. The separate fast 1541 module is available only in a kernel built with \cmd{JIFFY=1}; it applies to c64fs block operations, not CBM DOS files. Its performance depends on the drive, ROM, and configuration.
+
+A real 1541 fitted with a JiffyDOS ROM has a known 0.2 write/format limitation: those operations can return an I/O error. Reads were not seen to fail. A retry may succeed, but verify the result. On a C64 Ultimate, use the emulated drive for formatting and writing.
+
+The 1581 is supported for c64fs data volumes through \cmd{d81}. Load the module before mounting or formatting, and use a secondary drive number 9, 10, or 11. It is not bootable. The 1571 has been exercised in emulation only; the manual makes no claim of physical 1571 support.
+
+\section{PAL and NTSC}
+
+The 0.2 user interface does not provide a separate PAL/NTSC feature matrix. The system's core commands and filesystem contract are described without assuming a particular video standard. Where timing or display performance is discussed, the actual hardware and drive configuration matter; do not infer a separate regional feature set from a timing observation.
+
+\section{Choosing a setup}
+
+For the smallest, most representative configuration, use a STOCK C64 and STOCK 1541. Add an REU when you want a RAM disk, a boot-drive cache, or single-drive swapping. Use a C64 Ultimate when you want UCI file storage and its emulated-drive workflow. Add a 1581 when you need a larger c64fs data volume and can spare a secondary drive for it.

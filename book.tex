@@ -8,9 +8,13 @@
 
 \makeindex
 \makeglossaries
+\input{backmatter/glossary}
 \addbibresource{backmatter/references.bib}
 
+% The first aux read includes package-generated @-commands (notably longtable).
+\makeatletter
 \begin{document}
+\makeatother
 \frontmatter
 \input{frontmatter/title}
 \input{frontmatter/preface}
@@ -19,15 +23,16 @@
 \mainmatter
 \part{Getting Started}
 \input{chapters/meet-breadbox}
+\input{chapters/booting-breadbox}
 \input{chapters/first-session}
 \input{chapters/keyboard}
 
 \part{Using Breadbox}
 \input{chapters/shell}
+\input{chapters/programs-and-tools}
 \input{chapters/files-and-directories}
 \input{chapters/disks-and-storage}
 \input{chapters/processes}
-\input{chapters/programs-and-tools}
 
 \part{Making Things}
 \input{chapters/worked-projects}
@@ -54,10 +59,12 @@
 \input{backmatter/configuration-reference}
 \input{backmatter/error-reference}
 \input{backmatter/file-formats}
-\input{backmatter/glossary}
+\input{backmatter/credits}
 
 \backmatter
+\glsaddall
 \printglossary[title={Glossary}]
 \printindex
+\nocite{*}
 \printbibliography[heading=bibintoc,title={References}]
 \end{document}

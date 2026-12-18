@@ -1,6 +1,21 @@
 % Glossary entries are defined centrally here; use \gls{label} in chapters.
-\newglossaryentry{c64fs}{name={c64fs},description={Breadbox's native filesystem for Commodore disk blocks}}
-\newglossaryentry{reu}{name={REU},description={RAM Expansion Unit; an optional memory expansion for the Commodore 64}}
-\newglossaryentry{uci}{name={UCI},description={Ultimate Command Interface, used to access C64 Ultimate facilities}}
-\newglossaryentry{iec}{name={IEC},description={Commodore's serial peripheral bus}}
-\newglossaryentry{cx}{name={CX},description={Breadbox relocatable executable format}}
+\newglossaryentry{6510}{name={6510},description={The MOS Technology processor used in the Commodore 64}}
+\newglossaryentry{basic}{name={BASIC},description={A high-level programming language; Breadbox 0.2 includes a legacy integer interpreter and a separate compiled Microsoft-style dialect}}
+\newglossaryentry{bss}{name={BSS},description={Uninitialised program storage allocated and cleared by the executable loader}}
+\newglossaryentry{cbmdos}{name={CBM DOS},description={The Commodore disk-drive filesystem used for ordinary C64 exchange disks}}
+\newglossaryentry{c64fs}{name={c64fs},description={Breadbox's native block filesystem for Commodore disks and REU storage}}
+\newglossaryentry{cia}{name={CIA},description={Complex Interface Adapter; the C64's timer, keyboard, and I/O controller}}
+\newglossaryentry{cx}{name={CX},description={Breadbox relocatable executable format for native programs, modules, and shared libraries}}
+\newglossaryentry{descriptor}{name={file descriptor},description={A small per-process integer handle referring to an open file, device, or pipe}}
+\newglossaryentry{iec}{name={IEC},description={Commodore's serial peripheral bus used to communicate with disk drives}}
+\newglossaryentry{inode}{name={inode},description={A c64fs record describing a file or directory, including its size and block pointers}}
+\newglossaryentry{jiffydos}{name={JiffyDOS},description={A third-party drive ROM and serial-transfer protocol supported by Breadbox}}
+\newglossaryentry{kernal}{name={KERNAL},description={The Commodore 64's built-in operating-system ROM; Breadbox uses it for the initial disk load and replaces its services after boot}}
+\newglossaryentry{kernel}{name={kernel},description={The resident core of an operating system, responsible for processes, memory, filesystems, devices, and system calls}}
+\newglossaryentry{module}{name={kernel module},description={A relocatable extension loaded into the kernel's memory pool to provide an optional subsystem}}
+\newglossaryentry{pcode}{name={p-code},description={A compact virtual-machine instruction format executed by Breadbox's shared p-code runtime}}
+\newglossaryentry{reu}{name={REU},description={RAM Expansion Unit; optional memory expansion used for a volatile RAM disk and boot-drive cache}}
+\newglossaryentry{relocation}{name={relocation},description={An address adjustment applied by the loader when a program is placed at a different memory page}}
+\newglossaryentry{standardstreams}{name={standard streams},description={A process's standard input, standard output, and standard error descriptors}}
+\newglossaryentry{uci}{name={UCI},description={Ultimate Command Interface, used by Breadbox 0.2 to mount C64 Ultimate file storage}}
+\newglossaryentry{vice}{name={VICE},description={A multi-platform emulator for Commodore 8-bit computers}}

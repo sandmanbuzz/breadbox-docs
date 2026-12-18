@@ -1,3 +1,143 @@
 \chapter{6502 Assembly}
 \label{ch:assembly}
-\todo{Document assembler syntax and directives from the actual assembler implementation, with a complete worked program.}
+
+\index{6502 assembly}
+\index{relocation}
+\index{BSS}
+\index{system-call interface}
+
+The \cmd{as} program is a two-pass 6502 assembler that runs on Breadbox. It reads a source file, resolves labels and forward references, and writes a relocatable CX executable. The output is an ordinary command: it can be run from the shell, passed arguments, and use the kernel system-call interface.
+
+\section{Assemble a source file}
+
+The command takes two operands: the assembly source and the output executable name.
+
+
+\begin{lstlisting}
+as /home/hello.s /home/hello
+/home/hello
+\end{lstlisting}
+
+The assembler reports the output file, the number of bytes stored, and the number of relocations. If the source contains errors, it exits unsuccessfully and does not replace the named output with a partial executable.
+
+\section{Source structure}
+
+The language is case-insensitive. A label is written with a trailing colon; a name can be assigned an expression; and a semicolon begins a comment outside a quoted string.
+
+This is a syntax fragment showing labels, low/high-byte expressions, a system-call symbol, and BSS reservation; it is not a complete process entry point. A complete runnable example appears in \Cref{ch:projects}.
+
+\begin{lstlisting}
+start:  lda #<message
+        ldx #>message
+        jsr SYS_WRITE
+        rts
+
+message: .byte "hello", 13, 0
+length = * - message
+buffer:  .res 256
+\end{lstlisting}
+
+The directives are deliberately few:
+
+\begin{description}
+  \item[\cmd{.byte}] Emit byte values and quoted text. Values are emitted in the order written.
+  \item[\cmd{.word}] Emit 16-bit words in little-endian order.
+  \item[\cmd{.res}] Reserve a number of bytes without storing those bytes in the executable image. A trailing reserved region becomes BSS allocated by the loader.
+  \item[\cmd{.text}] Emit the bytes of a quoted string.
+\end{description}
+
+A label denotes the current assembly address. The special symbol \cmd{*} is the current program counter. Expressions support addition and subtraction; they are sufficient for label offsets, lengths, and the low/high-byte operators used by 6502 code.
+
+\section{Numbers and expressions}
+
+The assembler accepts decimal numbers, hexadecimal numbers prefixed by \cmd{\$}, binary numbers prefixed by \cmd{\%}, and single-character literals in quotes. Expressions can use labels and \cmd{*}, with addition and subtraction. The operators \cmd{<} and \cmd{>} extract the low and high byte of an expression:
+
+\begin{lstlisting}
+        lda #<message
+        ldx #>message
+length = message_end - message
+\end{lstlisting}
+
+The low/high operators are especially useful when a 16-bit address must be passed through an 8-bit register or stored in zero page.
+
+\section{Addressing modes}
+
+The assembler accepts the 6502 addressing forms implemented by the processor:
+
+\begin{description}
+  \item[Immediate] \cmd{\#value}
+  \item[Zero-page or absolute] A symbol or address, selected by the assembler's range and instruction rules.
+  \item[Indexed] \cmd{address,x} and \cmd{address,y}
+  \item[Indexed-indirect] \cmd{(zp,x)}
+  \item[Indirect-indexed] \cmd{(zp),y}
+  \item[Absolute indirect] \cmd{(address)} for the 6502 indirect jump form.
+\end{description}
+
+Not every instruction supports every addressing mode. An invalid instruction/mode combination is an assembly error rather than a request for the assembler to invent a longer sequence.
+
+\section{Instruction set}
+\index{6502 instruction set}
+
+The assembler implements the 56 documented NMOS 6502 mnemonics. It does not implement undocumented opcodes or 65C02 extensions. The available mnemonics are grouped here for lookup; legal addressing modes still depend on the individual instruction.
+
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+Family & Mnemonics \\
+\midrule
+Arithmetic and logic & \cmd{ADC}, \cmd{AND}, \cmd{BIT}, \cmd{CMP}, \cmd{CPX}, \cmd{CPY}, \cmd{EOR}, \cmd{ORA}, \cmd{SBC} \\
+Shifts and rotates & \cmd{ASL}, \cmd{LSR}, \cmd{ROL}, \cmd{ROR} \\
+Loads and stores & \cmd{LDA}, \cmd{LDX}, \cmd{LDY}, \cmd{STA}, \cmd{STX}, \cmd{STY} \\
+Branches & \cmd{BCC}, \cmd{BCS}, \cmd{BEQ}, \cmd{BMI}, \cmd{BNE}, \cmd{BPL}, \cmd{BVC}, \cmd{BVS} \\
+Control flow & \cmd{BRK}, \cmd{JMP}, \cmd{JSR}, \cmd{RTI}, \cmd{RTS}, \cmd{NOP} \\
+Processor flags & \cmd{CLC}, \cmd{CLD}, \cmd{CLI}, \cmd{CLV}, \cmd{SEC}, \cmd{SED}, \cmd{SEI} \\
+Increment and decrement & \cmd{DEC}, \cmd{DEX}, \cmd{DEY}, \cmd{INC}, \cmd{INX}, \cmd{INY} \\
+Stack and transfers & \cmd{PHA}, \cmd{PHP}, \cmd{PLA}, \cmd{PLP}, \cmd{TAX}, \cmd{TAY}, \cmd{TSX}, \cmd{TXA}, \cmd{TXS}, \cmd{TYA} \\
+\bottomrule
+\end{tabularx}
+
+\section{System names}
+
+The assembler predefines the names from the Breadbox system interface include. These include the \cmd{SYS\_} call addresses, the argument words \cmd{r0}, \cmd{r1}, and \cmd{r2}, the program argument vector \cmd{argv} and count \cmd{argc}, and file-open flags such as \cmd{O\_RDONLY}, \cmd{O\_CREAT}, and \cmd{O\_APPEND}. A program does not need to reproduce the numeric addresses by hand.
+
+The system-call convention is described in \Cref{ch:system-interface}. For example, \cmd{SYS\_WRITE} takes the descriptor in A, a buffer pointer in \cmd{r0}, and a byte count in \cmd{r1}; carry clear means the call succeeded.
+
+\section{Relocatable output and BSS}
+
+The assembler's output is a CX format 1 executable. The loader may place it at different pages in the user pool, so absolute addresses in the image must be relocated. The assembler records those locations for the loader. A program begins at the first byte of its image.
+
+A \cmd{.res} region reserves memory but does not add the reserved bytes to the stored file. Put zero-initialised work buffers in trailing BSS when possible:
+
+\begin{lstlisting}
+message: .byte "ready", 13
+buffer:  .res 512
+\end{lstlisting}
+
+Here the bytes for the message are stored in the executable; the buffer is allocated by the loader when the program starts. The loader clears BSS before execution.
+
+\section{Limits}
+
+The on-machine assembler is sized for the C64:
+
+\begin{itemize}
+  \item at most 255 symbols in its table, including predefined names;
+  \item symbol names are limited to 14 characters;
+  \item stored output is limited to 8 KB;
+  \item a source line is limited to 254 characters;
+  \item the relocation table is limited to 1,024 entries; and
+  \item the output file must not already exist. Remove an old executable before assembling a replacement.
+\end{itemize}
+
+
+
+The output-name parser rejects the CBM DOS special characters \cmd{*}, \cmd{?}, \cmd{:}, \cmd{,}, and \cmd{=}. The assembler is not a complete ca65 implementation. It does not accept arbitrary ca65 directives, macros, include files, segments, or expression operators. Use the syntax described here and the exact mnemonic/mode combinations listed in the reference material.
+
+\begin{trythis}[Keep source and executable together]
+Use matching base names for the source and executable:
+
+\begin{lstlisting}
+as /home/hello.s /home/hello
+ls -l /home/hello.s /home/hello
+\end{lstlisting}
+
+The source is what you edit; the executable is what the shell runs. Reassemble after changing the source.
+\end{trythis}

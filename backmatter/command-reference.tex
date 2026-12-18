@@ -1,3 +1,110 @@
 \chapter{Command Reference}
 \label{app:commands}
-\todo{Replace with verified command entries including synopsis, options, streams, errors, permissions, platform requirements, and examples.}
+
+This appendix is an alphabetical lookup for the standard Breadbox 0.2 image. The grouped discussion and examples are in \Cref{ch:tools}; the shell's operators and built-ins are in \Cref{ch:shell}. Arguments in square brackets are optional. An ellipsis means that more than one operand is accepted.
+
+The executable inventory is \path{/bin}. The \cmd{help} program displays \path{/etc/help}, a compact summary that may not list every executable in the image. If a command is not listed here or in \cmd{help}, inspect \cmd{ls /bin} and the program's own usage message. Development and laboratory builds may contain programs not present in the release image.
+
+\section*{A}
+\begin{description}
+  \item[\cmd{as} \textit{source.s executable}] \index{command!as}  Assemble a 6502 source file into a relocatable CX executable. Runs on the C64. See \Cref{ch:assembly}.
+  \item[\cmd{basic} \textit{[source-file]}] \index{command!basic} Run the legacy integer BASIC interpreter, optionally reading a source file. This is distinct from the compiled BASIC \cmd{bas}.
+  \item[\cmd{bas}] \index{command!bas}  Start the compiled BASIC environment. It reads source from the keyboard interactively or from standard input when redirected. Use \cmd{BUILD} and output redirection to create a \path{.bx} program; see \Cref{ch:basic}.
+  \item[\cmd{brun} \textit{file.bx}] \index{command!brun}  Run a compiled BASIC program. It does not include the BASIC editor/compiler.
+\end{description}
+
+\section*{C}
+\begin{description}
+  \item[\cmd{cache} \textit{[stat|on|off|flush]}] \index{command!cache} Inspect or control the REU boot-drive block cache. \cmd{stat} reports state; \cmd{on} enables cached reads; \cmd{off} bypasses cached reads while writes keep the cache coherent; \cmd{flush} discards cached contents. This is not the filesystem write-back buffer cache.
+  \item[\cmd{calc} \textit{[expression...]}] \index{command!calc} Evaluate a signed 16-bit integer expression. With no expression, read one expression per line from standard input. Operators: \cmd{+}, \cmd{-}, \cmd{*}, \cmd{/}, remainder, unary minus, and parentheses. Nesting is limited to six levels.
+  \item[\cmd{cat} \textit{[file...]}] \index{command!cat} Copy one or more files to standard output. With no file operands, copy standard input.
+  \item[\cmd{cd} \textit{[directory]}] \index{command!cd} Shell built-in: change the shell's current working directory. With no operand, change to the root directory, \path{/}.
+  \item[\cmd{chess}] \index{command!chess}  Start the interactive chess program. Enter moves such as \cmd{e2e4}; \cmd{a} makes the computer move, \cmd{s} saves and \cmd{l} loads \path{/tmp/chess.sav}, and \cmd{q} quits.
+  \item[\cmd{clear}] \index{command!clear}  Clear the console display.
+  \item[\cmd{count}] \index{command!count}  Print an increasing count once per second until interrupted or signalled.
+  \item[\cmd{cp} \textit{source destination}] \index{command!cp}  Copy a file. If the destination is a directory, place the copy inside it.
+  \item[\cmd{cut} \textit{-c LIST | -f LIST [-d C]  [file]}] \index{command!cut} Select one-based character positions or delimiter-separated fields. Field mode uses TAB unless \cmd{-d C} supplies another one-character delimiter. Position lists accept individual numbers and ranges.
+\end{description}
+
+\section*{D--H}
+\begin{description}
+  \item[\cmd{date} \textit{[hh:mm[:ss]]}] \index{command!date} Display the CIA time-of-day clock or set it using a 24-hour time. The clock is not a calendar date.
+  \item[\cmd{df}] \index{command!df}  Report free space for the root filesystem and \path{/tmp}. It does not enumerate every mounted volume.
+  \item[\cmd{echo} \textit{[text...]}] \index{command!echo} Print arguments separated by spaces, followed by a newline.
+  \item[\cmd{edit} \textit{[file]}] \index{command!edit} Start the full-screen text editor, optionally loading a file. The editor has a 12 KB in-memory text limit. CTRL-O/F1 saves; CTRL-X/F7 quits; CTRL-K deletes a line; CTRL-L/CLR redraws.
+  \item[\cmd{eject}] \index{command!eject}  Prepare the current boot disk for removal in a single-drive system with a suitable REU block cache. Requires root and at least a 256 KB REU. See \Cref{ch:storage}.
+  \item[\cmd{exec} \textit{PATH [ARGS...]}] \index{command!exec} Replace the current process with the named program. The replacement keeps the PID, open descriptors, and working directory. It returns only if loading the replacement fails.
+  \item[\cmd{exit}] \index{command!exit}  Shell built-in: leave the shell. It exits with status zero; it takes no status operand.
+  \item[\cmd{format} \textit{drive [cbm|c64fs]  [name]}] \index{command!format} Destructively format a disk in a secondary drive (9, 10, or 11). The default filesystem is c64fs and the default disk name is \path{breadbin}. The command asks for confirmation. The kernel refuses the current boot device and any mounted drive. Load \path{/lib/km/d81} before formatting a 1581 c64fs volume.
+  \item[\cmd{free}] \index{command!free}  Display memory and process-resource information.
+  \item[\cmd{grep} \textit{[-v]  [-c] pattern [file]}] \index{command!grep} Print lines containing the literal search pattern. \cmd{-v} selects non-matching lines; \cmd{-c} prints the number of matching lines. With no file operand, read standard input. This is substring matching, not a regular-expression engine.
+  \item[\cmd{head} \textit{[-N]  [file]}] \index{command!head} Print the first ten lines, or the first \textit{N} lines when given a count such as \cmd{-5}. With no file operand, read standard input.
+  \item[\cmd{hexdump} \textit{[file]}] \index{command!hexdump} Display the file as hexadecimal bytes and a character column, eight bytes per line.
+  \item[\cmd{help}] \index{command!help}  Display the compact command summary stored in \path{/etc/help}. It is not a complete inventory of \path{/bin}.
+\end{description}
+
+\section*{I}
+\begin{description}
+  \item[\cmd{init}] \index{command!init}  The first user process started by the kernel. It applies boot settings, displays the message of the day, starts login or the shell, and reaps orphaned children. It is a system process, not a normal interactive command.
+\end{description}
+
+\section*{J--M}
+\begin{description}
+  \item[\cmd{jobs}] \index{command!jobs}  Shell built-in: list background children known to the current shell.
+  \item[\cmd{kill} \textit{[-signal]  pid...}] \index{command!kill} Send a signal to one or more process IDs. The default is the termination signal. The shell also provides \cmd{kill} as a built-in, so it can signal a process when the process table is full.
+  \item[\cmd{login}] \index{command!login}  Prompt for a user name and, when configured, a password; then start that account's shell.
+  \item[\cmd{ls} \textit{[-l]  [-a] [path...]}] \index{command!ls} List directory entries. \cmd{-l} requests the long listing; \cmd{-a} includes names beginning with a dot. With no path, list the current directory.
+  \item[\cmd{mkdir} \textit{directory...}] \index{command!mkdir}  Create one or more directories.
+  \item[\cmd{mod} \textit{ls|load PATH|unload SLOT}] \index{command!mod}  List loaded modules, load a module from \path{/lib/km}, or unload the slot reported by \cmd{mod ls}. Loading and unloading require root. Do not unload a module while a mounted volume or active subsystem depends on it.
+  \item[\cmd{more} \textit{[file]}] \index{command!more} Display text one page at a time. Press RETURN for the next page or \cmd{q} to quit. With no file operand, read standard input.
+  \item[\cmd{mount} \textit{[drive directory]}] \index{command!mount} List mounted volumes, or mount a drive on an existing directory. For example, \cmd{mount 9 /mnt}. On a C64 Ultimate with UCI enabled, \cmd{mount uci /u} mounts the Ultimate's file storage; see \Cref{ch:storage} for UCI v1 limits.
+  \item[\cmd{mv} \textit{source destination}] \index{command!mv}  Rename or move a file or directory. If the destination is a directory, move the source into it.
+\end{description}
+
+\section*{P--S}
+\begin{description}
+  \item[\cmd{passwd} \textit{[user]}] \index{command!passwd} Change a password. An ordinary user changes their own password; root may change another account's password.
+  \item[\cmd{ps}] \index{command!ps}  Display the system process table and process IDs.
+  \item[\cmd{pwd}] \index{command!pwd}  Print the current working directory.
+  \item[\cmd{reattach}] \index{command!reattach}  Reconnect the boot disk after it has been returned to the boot device following \cmd{eject}. Unmount the temporary disk before swapping media.
+  \item[\cmd{rm} \textit{file...}] \index{command!rm}  Remove file entries. This is not a recursive directory-tree removal command.
+  \item[\cmd{rmdir} \textit{directory...}] \index{command!rmdir}  Remove empty directories.
+  \item[\cmd{sh [file]}] \index{command!sh}  Start another shell, or run a shell script with \cmd{sh file}.
+  \item[\cmd{sleep} \textit{seconds}] \index{command!sleep}  Suspend the process for the requested number of seconds.
+  \item[\cmd{sort} \textit{[-r]  [file]}] \index{command!sort} Sort lines in memory. \cmd{-r} reverses the order. The input is limited to 8 KB and 255 lines.
+  \item[\cmd{stat} \textit{file...}] \index{command!stat}  Display file type, inode, size, and other metadata.
+  \item[\cmd{sync}] \index{command!sync}  Write all changed filesystem blocks back to their devices immediately. Use before power-off after recent writes.
+\end{description}
+
+\section*{T--Z}
+\begin{description}
+  \item[\cmd{tail} \textit{[-N]  [file]}] \index{command!tail} Print the last ten lines, or the last \textit{N} lines with a count such as \cmd{-5}. For a seekable file it reads near the end; for a pipe it retains a 2 KB ring buffer.
+  \item[\cmd{tee} \textit{[-a]  file...}] \index{command!tee} Copy standard input to standard output and to the named files. \cmd{-a} appends instead of replacing. Up to four destination files are accepted.
+  \item[\cmd{tetris}] \index{command!tetris}  Start the interactive Tetris program.
+  \item[\cmd{theme} \textit{[name]}] \index{command!theme} Set the screen colour theme. With no name, reapply the saved theme. Names are \cmd{green}, \cmd{c64}, \cmd{amber}, \cmd{mono}, \cmd{paper}, and \cmd{night}. The selected theme is saved in \path{/etc/theme} and applied at boot.
+  \item[\cmd{touch} \textit{file...}] \index{command!touch}  Create files that do not exist. Existing files are left unchanged; c64fs does not maintain timestamps.
+  \item[\cmd{turbo} \textit{[0-15|off|max]}] \index{command!turbo} Display or set the C64 Ultimate's CPU speed index. \cmd{off} selects index 0 and \cmd{max} selects 15. Requires the Ultimate's U64 Turbo Registers mode; it has no effect on a stock C64.
+  \item[\cmd{umount} \textit{directory}] \index{command!umount}  Detach the filesystem mounted at that directory. The operation fails while a process has an open file or working directory on the volume.
+  \item[\cmd{uname} \textit{[-a]}] \index{command!uname} Print the system name; \cmd{-a} prints the extended system identification.
+  \item[\cmd{uniq} \textit{[-c]  [-d] [-u] [file]}] \index{command!uniq} Collapse adjacent equal lines. \cmd{-c} prefixes counts, \cmd{-d} selects repeated lines, and \cmd{-u} selects lines that occur once. It compares adjacent lines only and accepts lines up to 255 bytes.
+  \item[\cmd{uptime}] \index{command!uptime}  Display time since boot and the current process count.
+  \item[\cmd{version}] \index{command!version}  Print the Breadbox release version.
+  \item[\cmd{wc} \textit{[file...]}] \index{command!wc} Count lines, words, and bytes. With no file operands, read standard input.
+  \item[\cmd{whoami}] \index{command!whoami}  Print the current user name.
+\end{description}
+
+\section*{File and resource limits}
+
+The most important command-level limits are:
+
+\begin{itemize}
+  \item \cmd{sort}: 8 KB of text and 255 lines.
+  \item \cmd{cut} and \cmd{uniq}: 255-byte input lines.
+  \item \cmd{tail}: a 2 KB ring buffer for non-seekable input.
+  \item \cmd{tee}: four destination files.
+  \item \cmd{edit}: 12 KB text buffer.
+  \item \cmd{calc}: signed 16-bit arithmetic and six expression-nesting levels.
+  \item \cmd{as}: 255 symbols, 14-character symbol names, 254-character source lines, 8 KB stored output, and 1,024 relocations; it refuses to overwrite an existing output file.
+\end{itemize}
+
+The system-wide process, descriptor, mount, and file-size limits are collected in \Cref{app:configuration,app:formats}. The error codes returned by programs and system calls are in \Cref{app:errors}.

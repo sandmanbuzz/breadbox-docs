@@ -1,3 +1,102 @@
 \chapter{File and Disk Formats}
 \label{app:formats}
-\todo{Cross-reference c64fs, CX executables, CBM DOS exchange files, disk image conventions, and module binaries.}
+
+\index{c64fs}
+\index{CX executable}
+\index{D64}
+\index{D81}
+\index{BASIC!compiled}
+\index{CBM DOS}
+
+This appendix distinguishes the formats that appear in a Breadbox disk image or development workflow. Similar-looking files may serve very different purposes: a \path{.bx} file is compiled BASIC bytecode, while a CX file is a relocatable native program or library.
+
+\section{c64fs format 2}
+
+c64fs is Breadbox's native filesystem. Version 2 uses 256-byte blocks and 64-byte inodes. Its superblock magic is \cmd{C64F2}. A 1541 volume has 683 blocks; a 1581 data volume has 3,200 blocks; the REU RAM disk can use up to 2,048 blocks.
+
+On a 1541, the principal metadata layout is:
+
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+Block range & Contents \\
+\midrule
+357--375 & Track 18: CBM DOS directory and BAM. \\
+376 & c64fs superblock. \\
+377 & Block allocation bitmap. \\
+378--409 & Inode table (32 blocks, 128 inodes). \\
+1 & Initial root directory data block. \\
+Other blocks & File and directory data. \\
+\bottomrule
+\end{tabularx}
+
+Each inode has twelve direct block pointers and one indirect pointer to 128 more blocks. The maximum file size is therefore 140 blocks, or 35,840 bytes. Directory entries are 16 bytes; names are ASCII, case-sensitive, and limited to 14 characters. The inode table contains 128 entries, with inode zero reserved.
+
+The 1581 layout keeps its DOS header, BAM, and directory on track 40. Its bitmap occupies blocks 377--378 and its inode table begins at block 379. The \cmd{d81} module supplies this geometry; the volume is a data disk, not a boot disk.
+
+The REU volume uses block zero for the superblock, block one for the bitmap, and blocks two through 33 for its inode table. Its contents are volatile and are recreated at boot.
+
+Breadbox 0.2 does not mount c64fs format 1. Use the host-side image upgrader to convert an old D64 or D81 into a new format-2 image; include \cmd{--boot} so the boot program is replaced as well.
+
+\section{CBM DOS disks}
+
+A CBM DOS disk uses the Commodore DOS directory and block allocation map. Breadbox mounts it as a flat directory. It can read files and write sequential files through the drive's DOS, but it does not provide c64fs directories, executable loading, or seekable file descriptors on that backend. New files written by Breadbox are SEQ files.
+
+\section{D64 and D81 images}
+
+A D64 image represents a 1541 disk. The Breadbox hybrid image keeps the boot program in the CBM DOS directory and marks the sectors used by c64fs as allocated in the BAM so that the drive's DOS does not overwrite them. A D81 image represents 1581 media and can hold a c64fs data volume; it is not a boot image in 0.2.
+
+The host-side \path{tools/mkimage.py} builds and inspects these images. Its \cmd{upgrade} operation reads format-1 images for conversion, but the 0.2 kernel does not mount the old format directly.
+
+\section{CX relocatable executables}
+
+A CX file begins with the two-byte signature \cmd{CX}, followed by a one-byte format number. Multi-byte fields are little-endian. Relocation entries are 16-bit offsets into the image; the loader adds the chosen load page to the high byte at each listed offset. The image begins at the program entry point. The loader allocates and clears the BSS area before starting the process.
+
+\subsection{Format 1: ordinary program or module}
+
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+Field & Size \\
+\midrule
+Signature \cmd{CX} & 2 bytes \\
+Format number (1) & 1 byte \\
+Image size & 2 bytes \\
+BSS size & 2 bytes \\
+Relocation count & 2 bytes \\
+Image bytes & Image size \\
+Relocation offsets & 2 bytes each \\
+\bottomrule
+\end{tabularx}
+
+Format 1 is used by ordinary assembler programs and by kernel modules. A module contains additional module-specific initialisation/finalisation data understood by the module loader.
+
+\subsection{Format 2: program importing a shared library}
+
+Format 2 has a 29-byte header: the signature and format number, image size, BSS size, program relocation count, library relocation count, 16-bit library identifier, and a 16-byte NUL-padded absolute library path. The path can contain at most 15 bytes. The image follows, then the program relocation offsets and library relocation offsets.
+
+The loader resolves the named library, checks its identifier against the one recorded in the program, and relocates the program and library references separately. A program can import one shared library. The 0.2 kernel can keep two shared libraries resident at once.
+
+\subsection{Format 3: shared library}
+
+Format 3 has the format-1 layout but no BSS. The first two bytes of its image contain the library identifier. A library's exported names and offsets determine that identifier; a program linked against a different export table is refused rather than called with incorrect addresses.
+
+The p-code virtual machine is installed as the shared library \path{/lib/pvm}. The compiled BASIC and p-code programs import it rather than embedding a separate copy in each executable.
+
+\section{Compiled BASIC files}
+
+A compiled BASIC program created by \cmd{bas BUILD} is a \path{.bx} file. It begins with the signature \cmd{BX}; it is not a CX executable and must be run by \cmd{brun}. The file contains the compiled p-code and BASIC runtime metadata needed by the runner. It is tied to the BASIC runtime layout that produced it; rebuild it after a runtime change.
+
+BASIC source files are ordinary text files, conventionally named \path{.bas}. They can be edited with \cmd{edit}, saved from \cmd{bas}, or supplied through standard input. Keep the source if you intend to modify or rebuild the program.
+
+\section{Assembler and C source}
+
+The on-machine assembler reads source text, conventionally named \path{.s}, and produces a CX format-1 executable. The host-side mini-C compiler reads \path{.c} source. Its native backend emits assembler source; its p-code backend emits p-code assembly for the shared VM and is linked by the host build tools.
+
+\section{Disk-image upgrade}
+
+The 0.2 kernel rejects c64fs format 1. The host tool can read the old image and write a new one:
+
+\begin{lstlisting}[language=bash]
+python3 tools/mkimage.py upgrade old.d64 new.d64 --boot build/breadbin.prg
+\end{lstlisting}
+
+The original image is left intact. The \cmd{--boot} option is required to replace the old format-1 kernel program with the current boot program. Verify the new image before discarding the old one.

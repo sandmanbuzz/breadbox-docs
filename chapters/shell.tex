@@ -37,7 +37,7 @@ When the shell is reading from the C64 console, it uses its own line editor. You
 
 The history holds the four most recent non-empty lines in the current shell. It is a small convenience, not a persistent command log: starting another shell starts another history.
 
-Try typing \cmd{whoa} and pressing TAB. The shell can complete it to \cmd{whoami}; press RETURN to run it. For a file name, begin with a directory:
+Try typing \texttt{whoa} and pressing TAB. The shell can complete it to \texttt{whoami}; press RETURN to run it. For a file name, begin with a directory:
 
 \begin{lstlisting}
 cat /etc/hel
@@ -65,7 +65,7 @@ echo "one ; two"
 
 The semicolon in that argument is printed; it does not separate commands. We will meet the semicolon as a command separator later in this chapter.
 
-Quoted and unquoted pieces can be adjacent within one word. For example, \cmd{echo pre" fix"} passes one argument, \cmd{pre fix}. Quotes do not introduce variable expansion or command substitution. The shell has no general-purpose escape syntax: a backslash is an ordinary character, not a way to escape the next character. Keep quotes balanced, and use quotes when an argument contains spaces or shell operators.
+Quoted and unquoted pieces can be adjacent within one word. For example, \texttt{echo pre" fix"} passes one argument, \texttt{pre fix}. Quotes do not introduce variable expansion or command substitution. The shell has no general-purpose escape syntax: a backslash is an ordinary character, not a way to escape the next character. Keep quotes balanced, and use quotes when an argument contains spaces or shell operators.
 
 A \texttt{\#} at the start of a new word begins a comment; the rest of the line is ignored. A \texttt{\#} inside a word is just a character. For example:
 
@@ -89,12 +89,12 @@ The pattern is matched against entries in the directory named by the path prefix
 If a pattern matches nothing, the shell passes the original pattern to the program unchanged. This is intentional: an unmatched pattern is not silently removed.
 
 \begin{trythis}[Experiment]
-Try \cmd{echo /bin/s?}, then \cmd{echo /bin/no-such-command*}. The first should expand to the matching name or names in your image; the second should print the pattern unchanged if there is no match.
+Try \texttt{echo /bin/s?}, then \texttt{echo /bin/no-such-command*}. The first should expand to the matching name or names in your image; the second should print the pattern unchanged if there is no match.
 \end{trythis}
 
 \section{Commands, built-ins, and scripts}
 
-Most commands are separate executable files. When you type \cmd{ls}, the shell loads \path{/bin/ls}; when you type \cmd{grep}, it loads \path{/bin/grep}. A command can also be given by its path:
+Most commands are separate executable files. When you type \texttt{ls}, the shell loads \path{/bin/ls}; when you type \texttt{grep}, it loads \path{/bin/grep}. A command can also be given by its path:
 
 \begin{lstlisting}
 /bin/ls /home
@@ -103,13 +103,13 @@ Most commands are separate executable files. When you type \cmd{ls}, the shell l
 The shell has a small number of built-ins:
 
 \begin{itemize}
-  \item \cmd{cd} changes the shell's current working directory.
-  \item \cmd{jobs} lists background children known to this shell.
-  \item \cmd{kill} sends a signal to one or more process IDs.
-  \item \cmd{exit} leaves the shell.
+  \item \texttt{cd} changes the shell's current working directory.
+  \item \texttt{jobs} lists background children known to this shell.
+  \item \texttt{kill} sends a signal to one or more process IDs.
+  \item \texttt{exit} leaves the shell.
 \end{itemize}
 
-These are built in for practical reasons. In particular, a separate \cmd{cd} program could change its own working directory, but that would not change the directory of the shell waiting for your next command. \cmd{kill} is built in so it can still send signals when the process table is full and there is no free slot in which to start \path{/bin/kill}. Built-ins run inside the shell rather than as pipeline stages; use external commands when you need ordinary pipeline or redirection behavior.
+These are built in for practical reasons. In particular, a separate \texttt{cd} program could change its own working directory, but that would not change the directory of the shell waiting for your next command. \texttt{kill} is built in so it can still send signals when the process table is full and there is no free slot in which to start \path{/bin/kill}. Built-ins run inside the shell rather than as pipeline stages; use external commands when you need ordinary pipeline or redirection behavior.
 
 A shell can read commands from a file instead of the console:
 
@@ -143,7 +143,7 @@ Use \path{<} to take a command's input from a file:
 wc < /home/notes
 \end{lstlisting}
 
-Redirection belongs to the command line, not to the program. \cmd{wc} reads from its standard input in either case; the shell arranges where that input comes from.
+Redirection belongs to the command line, not to the program. \texttt{wc} reads from its standard input in either case; the shell arranges where that input comes from.
 
 \section{Pipelines}
 
@@ -153,7 +153,7 @@ A pipeline connects the standard output of one command to the standard input of 
 cat /home/readme | grep unix | wc
 \end{lstlisting}
 
-Read this from left to right. \cmd{cat} writes the file; \cmd{grep} reads those bytes and writes matching lines; \cmd{wc} reads the selected lines and counts them. None of the three programs needs a special pipeline mode.
+Read this from left to right. \texttt{cat} writes the file; \texttt{grep} reads those bytes and writes matching lines; \texttt{wc} reads the selected lines and counts them. None of the three programs needs a special pipeline mode.
 
 A pipeline can have several stages. The shell creates a pipe between adjacent stages and starts each program with the appropriate input and output descriptors. The pipe is a kernel-managed buffer, not a temporary file. If a reader has no data yet, it waits; if the buffer fills, the writer waits. If every reader closes its end while a writer is still producing output, the writer receives the broken-pipe signal.
 
@@ -200,7 +200,7 @@ jobs
 ps
 \end{lstlisting}
 
-The shell prints the process ID of the background command. \cmd{jobs} shows background children belonging to this shell; \cmd{ps} shows the system process table. They answer different questions, so use whichever view you need.
+The shell prints the process ID of the background command. \texttt{jobs} shows background children belonging to this shell; \texttt{ps} shows the system process table. They answer different questions, so use whichever view you need.
 
 You can signal a process by its ID:
 
@@ -208,9 +208,9 @@ You can signal a process by its ID:
 kill 7
 \end{lstlisting}
 
-Here, \cmd{7} is only an example: use the ID actually printed by your shell. With no signal number, \cmd{kill} sends the normal termination signal. When a background process exits, the shell notices and reports its completion at a later prompt.
+Here, \texttt{7} is only an example: use the ID actually printed by your shell. With no signal number, \texttt{kill} sends the normal termination signal. When a background process exits, the shell notices and reports its completion at a later prompt.
 
-RUN/STOP is different from \cmd{kill}. It interrupts the foreground job; it is not a general way to select an arbitrary background process. Use \cmd{kill} when you need to name a process explicitly.
+RUN/STOP is different from \texttt{kill}. It interrupts the foreground job; it is not a general way to select an arbitrary background process. Use \texttt{kill} when you need to name a process explicitly.
 
 The C64 has limited memory and Breadbox has a fixed process table. Background jobs are useful, but each one occupies a process slot and memory while it exists. The current kernel has eight process slots shared by system processes and commands. If the table is full, another command cannot be started until a slot becomes available.
 
@@ -229,7 +229,7 @@ The shell performs several distinct steps:
 
 The shell is intentionally small. Its command language includes words, single- and double-quoted text, comments, \path{*} and \path{?} patterns, \texttt{\$?}, pipes, redirection, sequencing, conditional execution, and background jobs. It does not provide shell variables, environment-variable expansion, command substitution, arithmetic expansion, parentheses, or a general escape syntax. There is no separate standard-error redirection operator.
 
-Some implementation limits are visible when a command becomes unusually large: an input line can contain at most 127 characters; the tokenizer holds at most 32 tokens; and a command can have at most 16 argument-vector entries, including the command name. These are limits of the current implementation, not goals for how commands should normally be written.
+Some implementation limits are visible when a command becomes unusually large: an input line can contain at most 127 characters; the tokenizer holds at most 32 tokens; a command can have at most 16 argument-vector entries, including the command name; and the command-path buffer is 64 bytes. The four-line history is also deliberately small. These are limits of the current implementation, not goals for how commands should normally be written.
 
 \section{A small shell-language exercise}
 
@@ -243,8 +243,8 @@ grep missing-word /home/report || echo no-match
 echo $?
 \end{lstlisting}
 
-Change the search words and observe which branch runs. Then replace the final \cmd{echo} with a different command to see how quickly the last-command status changes.
+Change the search words and observe which branch runs. Then replace the final \texttt{echo} with a different command to see how quickly the last-command status changes.
 
 \section{Where to go next}
 
-The shell is the traffic director, not the source of every behavior a command exhibits. \Cref{ch:files} explains the filesystem operations that redirection and wildcard expansion rely on. \Cref{ch:processes} explains process creation, scheduling, signals, and waiting. The programming chapters show how a program receives its arguments and standard streams. When a command behaves unexpectedly, first ask whether the behavior belongs to the shell, the program, or the kernel; that question is often half the diagnosis.
+The shell is the traffic director, not the source of every behavior a command exhibits. \Cref{ch:tools} is the next stop: it introduces the installed programs, their command families, and the tools that make the shell useful. \Cref{ch:files} explains the filesystem operations that redirection and wildcard expansion rely on; \Cref{ch:processes} explains process creation, scheduling, signals, and waiting. The programming chapters show how a program receives its arguments and standard streams. When a command behaves unexpectedly, first ask whether the behavior belongs to the shell, the program, or the kernel; that question is often half the diagnosis.

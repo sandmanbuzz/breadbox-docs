@@ -1,15 +1,10 @@
 % Typography, page layout, cross-references, and common packages.
 \usepackage[a4paper,inner=30mm,outer=24mm,top=25mm,bottom=27mm,headheight=15pt]{geometry}
 \usepackage{fontspec}
-\IfFontExistsTF{Libertinus Serif}{%
-  \setmainfont{Libertinus Serif}%
-  \setsansfont{Libertinus Sans}%
-  \setmonofont[Scale=MatchLowercase]{Libertinus Mono}%
-}{%
-  \setmainfont{Latin Modern Roman}%
-  \setsansfont{Latin Modern Sans}%
-  \setmonofont[Scale=MatchLowercase]{Latin Modern Mono}%
-}
+\setmainfont{Latin Modern Roman}
+\setmonofont[Scale=MatchLowercase,BoldFont={Latin Modern Mono}]{Latin Modern Mono}
+\DeclareFontShape{TU}{LatinModernMono(0)}{b}{n}{<->ssub*LatinModernMono(0)/m/n}{}
+
 \usepackage{microtype}
 \usepackage{graphicx}
 \usepackage{booktabs}
@@ -22,10 +17,9 @@
 \usepackage{fancyhdr}
 \usepackage{csquotes}
 \usepackage{makeidx}
-\usepackage[acronym,toc,nonumberlist]{glossaries}
+\usepackage[toc,nonumberlist]{glossaries}
 \usepackage[backend=biber,style=alphabetic,sorting=nyt]{biblatex}
 \usepackage[pdfencoding=auto,psdextra]{hyperref}
-\usepackage{bookmark}
 \usepackage[nameinlink,noabbrev]{cleveref}
 
 \definecolor{BreadboxBlue}{HTML}{244A68}
@@ -52,9 +46,8 @@
 
 \pagestyle{fancy}
 \fancyhf{}
-\fancyhead[LE,RO]{\thepage}
-\fancyhead[LO]{\nouppercase{\rightmark}}
-\fancyhead[RE]{\nouppercase{\leftmark}}
+\fancyhead[L]{\footnotesize Breadbox 0.2}
+\fancyhead[R]{\footnotesize\thepage}
 \renewcommand{\headrulewidth}{0.4pt}
 \renewcommand{\footrulewidth}{0pt}
 \renewcommand{\chaptermark}[1]{\markboth{\thechapter\quad #1}{}}

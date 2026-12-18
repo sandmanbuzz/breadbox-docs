@@ -27,7 +27,7 @@ ls /home
 cat /etc/help
 \end{lstlisting}
 
-The help file is worth keeping nearby. It is the command summary installed on this particular system image, so it is a better guide to what is actually present than a list copied from another version of the project.
+The help file is worth keeping nearby, but it is only a short summary. It can omit programs installed in this image; use \cmd{ls /bin} for the actual executable inventory rather than treating \path{/etc/help} as exhaustive.
 
 Try the supplied readme:
 
@@ -43,12 +43,14 @@ The second command is a small but complete example of composition. \cmd{cat} rea
 A couple of commands show how Breadbox sees its storage and running programs:
 
 \begin{lstlisting}
+help
+ls /bin
 mount
 df
 ps
 \end{lstlisting}
 
-\cmd{mount} lists the filesystems currently attached to the directory tree. The boot volume is mounted at \path{/}; optional storage may add other entries. \cmd{df} reports filesystem space, including the root filesystem and any mounted filesystems it can query. \cmd{ps} lists the processes that exist at that moment. The exact process list is transient: it changes as commands start, finish, and wait.
+\cmd{help} displays a short command summary from \path{/etc/help}. It is useful, but it is not a complete inventory of the installed programs; \cmd{ls /bin} shows the executable names actually present in this image. \cmd{mount} lists the filesystems currently attached to the directory tree. The boot volume is mounted at \path{/}; optional storage may add other entries. \cmd{df} reports free space on the root filesystem and \path{/tmp}, not every mounted volume. \cmd{ps} lists the processes that exist at that moment. The exact process list is transient: it changes as commands start, finish, and wait.
 
 These commands answer three different questions: what storage is attached, how much space it has, and what is running. Later chapters return to each view. For now, they are useful orientation tools; there is no need to memorize their output.
 
@@ -128,6 +130,6 @@ This short session has exercised several different parts of Breadbox:
   \item Device nodes such as \path{/dev/null} participate in the same input/output interface as files.
 \end{itemize}
 
-The following chapters take these ideas one at a time. Start with \Cref{ch:shell} when you want to understand how the command line is parsed, how completion and history work, and how commands are connected. \Cref{ch:files} explains paths, directories, and file operations; \Cref{ch:storage} follows those paths down to disks, REUs, and mounted storage; and \Cref{ch:processes} develops the process and job model. The keyboard chapter collects the C64-specific key notation and editing controls used throughout the examples.
+The following chapters take these ideas one at a time. Start with \Cref{ch:shell} when you want to understand how the command line is parsed, how completion and history work, and how commands are connected. \Cref{ch:tools} is the companion guide to the programs the shell invokes. \Cref{ch:files} explains paths, directories, and file operations; \Cref{ch:storage} follows those paths down to disks, REUs, and mounted storage; and \Cref{ch:processes} develops the process and job model. The keyboard chapter collects the C64-specific key notation and editing controls used throughout the examples.
 
 The best way to use this first session is to repeat it on a fresh disk image, then change one thing at a time. Try a different search term, create another file, or run a command with its output redirected. When something surprises you, the relevant chapter should give you a place to investigate rather than asking you to guess.

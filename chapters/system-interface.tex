@@ -1,3 +1,120 @@
-\chapter{System Interface}
-\label{ch:syscalls}
-\todo{Document system calls, calling convention, file descriptors, standard streams, errors, and process interaction.}
+\chapter{The System-Call Interface}
+\label{ch:system-interface}
+
+\index{system-call interface}
+\index{file descriptor}
+\index{standard streams}
+\index{errno}
+
+A native Breadbox program asks the kernel for services through a fixed system-call table. The interface is defined for 6502 assembly in \path{include/breadbin.inc}; the on-machine assembler predefines the same names. Programs call these entry points rather than depending on private kernel labels.
+
+\section{Calling convention}
+
+The table begins at \cmd{\$CF00}. Each entry is three bytes, and the address of a call is \cmd{SYS\_BASE + 3*n}. Call a service with \cmd{jsr SYS\_NAME}. Arguments are passed in A, X, Y, and three two-byte zero-page words:
+
+\begin{description}
+  \item[\cmd{r0}] Zero-page word at \cmd{\$02}.
+  \item[\cmd{r1}] Zero-page word at \cmd{\$04}.
+  \item[\cmd{r2}] Zero-page word at \cmd{\$06}.
+\end{description}
+
+On return, carry clear means success. Carry set means failure, and A contains the errno value. A call may return a value in A, X, Y, or one of the argument words; its description below identifies the important results. Do not assume undocumented registers are preserved.
+
+\begin{lstlisting}
+        lda #<message
+        sta r0
+        lda #>message
+        sta r0+1
+        lda #<message_end-message
+        sta r1
+        lda #>message_end-message
+        sta r1+1
+        lda #1              ; standard output
+        jsr SYS_WRITE
+        bcs write_error
+\end{lstlisting}
+
+This writes the bytes between \cmd{message} and \cmd{message\_end} to descriptor 1. The complete program in \Cref{ch:projects} shows how to check the result and exit.
+
+\section{Program entry and standard descriptors}
+
+A newly loaded program receives \cmd{argc} at \cmd{\$22} and \cmd{argv} at \cmd{\$20}. \cmd{argv} points to a null-terminated array of pointers to argument strings. \cmd{argv[0]} is the command name; subsequent entries are the arguments. The kernel establishes three standard descriptors:
+
+\begin{description}
+  \item[0] Standard input.
+  \item[1] Standard output.
+  \item[2] Standard error.
+\end{description}
+
+A descriptor may refer to the console, a file, or a pipe. Programs should use these descriptors rather than assume that they are always talking directly to the keyboard and screen. \cmd{SYS\_ISATTY} can test whether a descriptor is the console.
+
+\section{Process calls}
+
+\begin{description}
+  \item[\cmd{SYS\_EXIT}] Exit the current process. A contains the requested status. Before the process disappears, the kernel flushes its pending filesystem writes; a write-back failure changes a requested successful exit to a nonzero status.
+  \item[\cmd{SYS\_SPAWN}] Start or replace a program. \cmd{r0} points to the path, \cmd{r1} to the null-terminated argument vector, A is the standard-input descriptor, X is standard output, and Y contains flags. Standard error is inherited. \cmd{SP\_BG} marks a background process; \cmd{SP\_IGNINT} asks the child to ignore the interrupt signal; \cmd{SP\_EXEC} replaces the caller's image in its own process slot and leaves its descriptors intact.
+  \item[\cmd{SYS\_WAIT}] Wait for a child. A is the PID or \cmd{\$FF} for any child; X contains flags. \cmd{W\_NOHANG} requests a non-blocking check. On success, A returns the child's PID and X its exit status.
+  \item[\cmd{SYS\_KILL}] Send a signal. A is the target PID and X is the signal number.
+  \item[\cmd{SYS\_GETPID}] Return the current PID in A.
+  \item[\cmd{SYS\_YIELD}] Yield the current time slice.
+  \item[\cmd{SYS\_SLEEP}] Sleep for a duration in jiffies, supplied as a 16-bit value in A/X. The shell command \cmd{sleep} converts seconds to jiffies.
+\end{description}
+
+The signal numbers defined by the interface are \cmd{SIGINT}=2, \cmd{SIGKILL}=9, \cmd{SIGPIPE}=13, and \cmd{SIGTERM}=15. Signals are checked at kernel return and scheduling points; a user program that never returns to the kernel may not observe a pending signal promptly.
+
+\section{File and directory calls}
+
+\begin{description}
+  \item[\cmd{SYS\_OPEN}] Open the path at \cmd{r0}. A contains the flags; A returns the new descriptor.
+  \item[\cmd{SYS\_CLOSE}] Close the descriptor in A. Closing a written file flushes its changed blocks and can return \cmd{EIO}.
+  \item[\cmd{SYS\_READ}] Read from descriptor A into the buffer at \cmd{r0}, requesting \cmd{r1} bytes. \cmd{r1} returns the number of bytes read.
+  \item[\cmd{SYS\_WRITE}] Write \cmd{r1} bytes from the buffer at \cmd{r0} to descriptor A. \cmd{r1} returns the number of bytes written.
+  \item[\cmd{SYS\_PIPE}] Create a pipe. A returns its read descriptor and X its write descriptor.
+  \item[\cmd{SYS\_MKDIR}, \cmd{SYS\_RMDIR}, \cmd{SYS\_UNLINK}] Create a directory, remove an empty directory, or remove a file entry; \cmd{r0} points to the path.
+  \item[\cmd{SYS\_RENAME}] Rename or move a path; \cmd{r0} and \cmd{r1} point to the old and new paths.
+  \item[\cmd{SYS\_CHDIR}] Change the current process's working directory; \cmd{r0} points to the path.
+  \item[\cmd{SYS\_GETCWD}] Copy the current working directory to the buffer at \cmd{r0}; A supplies its size.
+  \item[\cmd{SYS\_STAT}] Obtain metadata for the path at \cmd{r0}; \cmd{r1} points to an eight-byte result structure containing type, link count, size, inode, and device information.
+  \item[\cmd{SYS\_LSEEK}] Change a descriptor's file position. A is the descriptor, X the origin (\cmd{SEEK\_SET}, \cmd{SEEK\_CUR}, or \cmd{SEEK\_END}), and the signed 24-bit offset is in \cmd{r0} and the low byte of \cmd{r1}. The new position is returned in the same words.
+  \item[\cmd{SYS\_SYNC}] Write all changed filesystem blocks back immediately. Carry set with A=\cmd{EIO} means a write-back failed.
+\end{description}
+
+Open flags are bit values that can be combined:
+
+\begin{description}
+  \item[\cmd{O\_RDONLY}] Open for reading (zero).
+  \item[\cmd{O\_WRONLY}] Open for writing.
+  \item[\cmd{O\_RDWR}] Open for reading and writing.
+  \item[\cmd{O\_CREAT}] Create the file if it does not exist.
+  \item[\cmd{O\_TRUNC}] Truncate an existing file when opened for writing.
+  \item[\cmd{O\_APPEND}] Position writes at the end of the file.
+\end{description}
+
+\cmd{SYS\_LSEEK} works on seekable c64fs and UCI files. Pipes, the console, and CBM DOS files are not seekable and return \cmd{ESPIPE}. Filesystem-specific limits are described in \Cref{ch:filesystem-internals}.
+
+\section{Information and device calls}
+
+\begin{description}
+  \item[\cmd{SYS\_PROCINFO}] A is a process-table slot and \cmd{r0} points to a 16-byte result: PID, parent PID, state, flags, allocated pages, and an 11-byte name.
+  \item[\cmd{SYS\_MEMINFO}] \cmd{r0} points to a five-byte result containing free pages, total pages, REU banks, processes in use, and the maximum process count.
+  \item[\cmd{SYS\_BRK}] Alias of \cmd{SYS\_MEMINFO}. Set \cmd{r0+1} to zero and put the requested number of pages in A. On success, A returns the first page and X the number granted. The allocation is not cleared and is released when the process exits.
+  \item[\cmd{SYS\_FSINFO}] \cmd{r0} points to a filesystem path and \cmd{r1} to an eight-byte result containing free and total block counts.
+  \item[\cmd{SYS\_TIME}] Return the jiffy clock in A, X, and Y (low, middle, and high bytes).
+  \item[\cmd{SYS\_ISATTY}] A is a descriptor; carry clear means it is the console.
+  \item[\cmd{SYS\_CONMODE}] Query the current console mode.
+  \item[\cmd{SYS\_GETUID}] Return the current user ID in A.
+  \item[\cmd{SYS\_SETUID}] Set the current user ID from A. Only UID zero (root) may change it.
+  \item[\cmd{SYS\_MOUNT}, \cmd{SYS\_UMOUNT}, \cmd{SYS\_MNTINFO}] Mount a filesystem, detach a mount, or query the mount table. The command-line forms are documented in \Cref{app:commands}.
+  \item[\cmd{SYS\_DISKIO}] Raw access to an unmounted secondary drive. A is drive 9--11 and X is the operation: zero sends the DOS command at \cmd{r0}; one writes the 256-byte buffer at \cmd{r0} to block \cmd{r1}; two reads block \cmd{r1} into \cmd{r0}. The kernel refuses the current boot drive and mounted drives.
+  \item[\cmd{SYS\_CACHE}] Query or control the REU boot-drive cache. The user-facing interface is the \cmd{cache} command.
+\end{description}
+
+\cmd{SYS\_BRK} is a low-level allocation interface. Ordinary programs should use the memory they receive at load time unless they have a measured reason to grow. The result is a page allocation, not a separate address space.
+
+\section{Errors}
+
+The errno values are defined in \path{include/breadbin.inc}. The common values and their meanings are listed in \Cref{app:errors}. On failure, carry is set and A contains the error number. A program should check carry before treating A as a successful return value.
+
+\section{Interface boundaries}
+
+The system-call table has 34 entries in 0.2. Its names and numeric addresses are part of the 0.2 programming interface, but the implementation is specific to Breadbox. Use the include file shipped with the exact system version you are targeting. Do not copy private kernel labels or assume that a different kernel build has the same loader, module API identity, or executable layout.

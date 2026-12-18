@@ -1,25 +1,79 @@
-% Executable format reference
-% Keep this chapter grounded in the loader and assembler implementations.
-\chapter{Executable File Format}
+\chapter{The CX Executable Format}
 \label{ch:executable-format}
 
-\todo{Specify the executable format from the actual loader and assembler implementations. Do not infer header fields, load addresses, relocation behavior, or entry-point rules from examples alone.}
+\begin{remember}This chapter describes the 0.2 loader and CX contract. The planned loader backport is a 0.3 change and is not part of the 0.2 release.\end{remember}
 
-This chapter will describe the on-disk representation of executable programs
-and the rules used by the system loader. The specification must be checked
-against the implementation before it is treated as authoritative.
+\index{CX executable}
+\index{relocation}
+\index{BSS}
+\index{shared library}
+\index{kernel module}
 
-\section{Format overview}
-\todo{Document magic bytes or signatures, header layout, versioning, and how the loader distinguishes executable files from other file types.}
+Breadbox 0.2 loads native programs from a relocatable file format called CX. The same outer format supports ordinary programs, programs that import a shared library, and shared libraries themselves. It is designed for the C64's small memory pool: an executable can be stored at one address and loaded at another without requiring a fixed link address in the file.
 
-\section{Header and payload}
-\todo{Provide a byte-offset table for every header field, including size, encoding, valid ranges, and interpretation. Document payload placement and any alignment requirements.}
+A CX file begins with the two-byte signature \cmd{CX}, followed by a one-byte format number. All multi-byte fields are little-endian. The image follows the header, and relocation entries follow the image. A relocation entry is a 16-bit offset from the start of the image.
 
-\section{Loading and execution}
-\todo{Trace the loader's validation, memory allocation, load-address selection, relocation (if any), entry-point selection, and error paths.}
+\section{Format 1: ordinary programs}
 
-\section{Producing executable files}
-\todo{Document the assembler or other toolchain output options, with reproducible examples and a byte-for-byte annotated sample.}
+Format 1 is the ordinary executable produced by the on-machine assembler. Its header is nine bytes:
 
-\section{Compatibility and failure cases}
-\todo{Record format versions, compatibility rules, malformed-file handling, and relevant limits.}
+\begin{tabularx}{\textwidth}{@{}p{0.32\textwidth}X@{}}
+\toprule
+Field & Size and meaning \\
+\midrule
+Signature & Two bytes: \cmd{CX}. \\
+Format & One byte: value 1. \\
+Image size & Two-byte length of the stored image. \\
+BSS size & Two-byte number of additional bytes to allocate and clear. \\
+Relocation count & Two-byte number of relocation offsets following the image. \\
+Image & The stored program bytes; the first byte is the entry point. \\
+Relocation table & One 16-bit image offset for each address to relocate. \\
+\bottomrule
+\end{tabularx}
+
+The image contains code and initialised data. BSS is not stored in the file; the loader allocates it and clears it before starting the process. The \cmd{.res} directive in the assembler is the usual way to reserve this trailing storage.
+
+\section{Relocation}
+
+A program is assembled as though its image begins on page zero. When the loader chooses a real page, it adds that page number to the high byte of each absolute address recorded in the relocation table. The low byte is unchanged. This works because the user pool is page-aligned and the 6502 address space is 256 bytes per page.
+
+A relocatable program must record every absolute address that depends on its load page. The assembler does this for address expressions it can identify. Hand-written self-modifying code or an address assembled through arithmetic that hides its relocation may not be safe to move. Use the assembler's label and low/high-byte expressions rather than hard-coding a runtime address.
+
+\section{Format 2: one shared-library import}
+
+Format 2 is a program that imports one shared library. It extends the header to 29 bytes:
+
+\begin{itemize}
+  \item the format-1 signature, format number, image size, BSS size, and program relocation count;
+  \item a two-byte count of library-reference relocations;
+  \item a two-byte library identifier;
+  \item a 16-byte NUL-padded absolute path to the library.
+\end{itemize}
+
+The library path can contain at most 15 bytes. The image is followed by the program relocation table and then the library-reference relocation table. The loader locates the named library, checks that its identifier matches, and applies the two relocation classes separately.
+
+The library identifier is derived from the exported interface. It prevents a program linked against one set of library entry points from silently calling a different library that happens to live at the same path. A format-2 program imports one library; the 0.2 kernel has two resident shared-library slots.
+
+\section{Format 3: shared libraries}
+
+Format 3 uses the format-1 layout without BSS. The first two bytes of the image contain the library identifier. The remaining image contains the library's code and exported entry points. The loader keeps a shared library resident while programs reference it and releases it when no process needs it.
+
+The p-code virtual machine is installed as \path{/lib/pvm}. The compiled BASIC and p-code programs import this library rather than carrying a private copy of the runtime. This saves memory when several p-code programs use the same VM.
+
+\section{Modules and libraries are different}
+
+A kernel module is also stored as a relocatable CX image, but it has a module-specific header with initialisation and finalisation entry points and the kernel API identity it expects. The module loader checks that identity before initialising the module. A normal program cannot be loaded as a module merely by placing it in \path{/lib/km}.
+
+A shared library exports routines for user programs; a kernel module extends the kernel. The p-code runtime is a shared library. The \cmd{con80}, \cmd{d81}, \cmd{fast}, and UCI facilities are kernel modules.
+
+\section{The compiled BASIC format is separate}
+
+The compiled BASIC compiler writes \path{.bx} files with a \cmd{BX} signature. These files contain p-code and BASIC runtime metadata and are run by \cmd{brun}. They are not CX files and are not started by the ordinary executable loader. The distinction is important when inspecting a file with \cmd{hexdump} or copying compiled programs between systems.
+
+\section{Building and inspecting CX files}
+
+The host-side \path{tools/cx.py} packages linked code into CX format. It compares two link placements to identify the high-byte addresses that must be relocated. The on-machine assembler emits format 1 directly; the p-code build uses the host assembler/linker pipeline to create format-2 programs and format-3 libraries.
+
+The loader validates the signature, format number, lengths, relocation tables, and shared-library identity before transferring control. A malformed or incompatible file fails with \cmd{ENOEXEC}. A valid file can still fail to start if the memory pool cannot satisfy its image and BSS allocation; that is a memory error rather than an executable-format error.
+
+The exact byte layouts are collected in \Cref{app:formats}. The system-call and module interfaces are described in \Cref{ch:system-interface,ch:modules}.

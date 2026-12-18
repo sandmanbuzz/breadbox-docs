@@ -1,0 +1,93 @@
+\chapter{Booting Breadbox}
+\label{ch:booting}
+
+\index{boot device}
+\index{BREADBIN}
+
+Breadbox runs on a Commodore 64 with a disk drive. The smallest supported setup is a STOCK C64 and a STOCK 1541; neither an REU nor a C64 Ultimate is required. Those expansions add useful capabilities, but they are not prerequisites for reaching the shell.
+
+This chapter explains how to prepare a boot disk, start the system, and recognise which optional facilities are available on the machine in front of you. The later \Cref{ch:boot} describes what the kernel does after the bootstrap has loaded it.
+
+\section{Choose a machine configuration}
+
+Breadbox uses one boot disk across several hardware configurations. It probes for optional hardware at startup and enables the facilities that are available.
+
+\begin{description}
+  \item[Classic] A STOCK C64 with a STOCK 1541 and no REU. This is the baseline: the system boots to a shell and uses the disk drive for persistent storage.
+  \item[Expanded] A Classic system with a RAM Expansion Unit. The REU supplies the volatile \path{/tmp} filesystem and can also cache blocks from the boot disk. With enough REU memory, it enables the single-drive disk-swap workflow described in \Cref{ch:storage}.
+  \item[Recommended] A C64 Ultimate with its Command Interface enabled. It can provide the same basic C64 environment plus access to the Ultimate's file storage through UCI. The Ultimate also provides optional CPU-speed controls.
+\end{description}
+
+\begin{platformnote}
+The stock configuration remains the compatibility baseline. A feature that requires an REU, UCI, or an Ultimate-specific register is optional; its absence should not prevent the system from booting on a STOCK C64 and STOCK 1541.
+\end{platformnote}
+
+\section{Prepare a disk image}
+
+If you have a released Breadbox disk image, use that image as the starting point. If you are building from the source repository, the build needs cc65 (including \cmd{ca65}, \cmd{ld65}, and \cmd{ar65}), Python 3, and GNU make. VICE is useful for running the image and its tests, but is not required just to build it.
+
+From the product source directory, run:
+
+\begin{lstlisting}
+make
+\end{lstlisting}
+
+The build creates two principal outputs:
+
+\begin{description}
+  \item[\path{build/breadbin.d64}] A bootable 1541 disk image containing the kernel, programs, libraries, and root filesystem.
+  \item[\path{build/breadbin.prg}] The kernel program stored as the boot file on that disk.
+\end{description}
+
+The image is a disk, not a collection of files to copy individually. Keep a working copy of the image and preserve any older disks before experimenting with formatting or conversion.
+
+\section{Start in an emulator}
+
+The repository's standard VICE target builds and starts the image:
+
+\begin{lstlisting}
+make run
+\end{lstlisting}
+
+A second target starts the same image with a 512 KB REU:
+
+\begin{lstlisting}
+make run-reu
+\end{lstlisting}
+
+The REU configuration is useful for exploring \path{/tmp}, the boot-drive block cache, and disk swapping. It is not a different operating-system image.
+
+\section{Start on a C64}
+
+Attach the disk image to the drive that will act as the boot device. On a conventional setup that is device 8. Use the C64's normal disk-loading sequence:
+
+\begin{lstlisting}
+LOAD"*",8,1
+RUN
+\end{lstlisting}
+
+If the bootstrap is using another device, substitute that device number. The boot device is selected by the DOS bootstrap; device 8 is the usual convention, not a fixed property of the operating system. The disk from which the kernel was loaded becomes the root filesystem and is mounted at \path{/}.
+
+For a physical floppy, write the disk image to suitable media with a disk-imaging tool such as OpenCBM's \cmd{d64copy}. Use a copy whose contents have been checked against the source image and take care to select the intended destination drive: writing an image to a floppy replaces its previous contents.
+
+\section{What happens after loading}
+
+The Commodore bootstrap loads the kernel program from the disk. The kernel then takes over the machine's interrupt, keyboard, display, and serial-disk services and starts the first system process. The initial process displays the message of the day and starts the login program when the account database is present; otherwise it starts the shell directly.
+
+The boot disk is mounted at \path{/}. On a machine with an REU, Breadbox also prepares a RAM filesystem at \path{/tmp}. That filesystem is volatile: its contents are recreated at boot and do not survive a reset or power-off. The boot process may also reserve REU memory for the separate boot-drive block cache.
+
+\section{First login}
+
+The supplied image includes the \cmd{root} and \cmd{user} accounts. The initial accounts have no password set. At the \cmd{login:} prompt, enter the account name; use the root account when a task requires administrative permission. Set passwords with \cmd{passwd} before treating an image as a protected multi-user system.
+
+If the system starts directly at the shell, that is a valid configuration too. The presence of a \cmd{login} program does not mean every image must use a login prompt. The account database and startup configuration decide which path is taken.
+
+\begin{remember}
+The first successful boot establishes which physical drive is the root device. In examples throughout this book, drive 8 is used because it is the normal C64 convention. When your bootstrap uses another device, read references to the boot drive as referring to that selected device.
+\end{remember}
+
+\section{Before changing disks}
+
+Breadbox 0.2 uses c64fs format 2. It does not mount Breadbox disks made with the 0.1 c64fs format. Do not format an old disk in place if it contains files you need. The host-side upgrade procedure in \Cref{ch:storage} can convert an image while preserving its contents; keep the original image until you have inspected the converted one.
+
+Once the prompt appears, continue with \Cref{ch:first-session}. It introduces the keyboard, command inventory, working directory, and the first file operations.

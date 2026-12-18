@@ -1,3 +1,78 @@
-\chapter{Programming on Breadbox}
+\chapter{Programming Breadbox}
 \label{ch:programming}
-\todo{Describe the on-machine development workflow and application model.}
+
+\index{BASIC!compiled}
+\index{6502 assembly}
+\index{p-code}
+\index{CX executable}
+\index{system-call interface}
+
+Breadbox is intended to be used as well as inspected. It includes tools that run on the C64, a small compiler that runs on the host computer, a relocatable executable format, and a documented system-call interface. This chapter shows how those pieces fit together and where to go for the details.
+
+There are three practical starting points:
+
+\begin{description}
+  \item[Compiled BASIC] Use \cmd{bas} for a higher-level language with numbered lines, fixed-point decimal arithmetic, strings, arrays, and familiar control flow. It is a good place to start when the goal is a working program rather than a lesson in the 6502.
+  \item[6502 assembly] Use \cmd{as} when you need direct control of the processor, memory layout, or system calls. The assembler runs on Breadbox and creates a relocatable executable.
+  \item[Mini C] Use the host-side \path{tools/cc.py} compiler for a restricted C-like language. Its native backend emits assembly for \cmd{as}; its p-code backend targets the shared virtual machine.
+\end{description}
+
+\section{The program path}
+
+A Breadbox executable is a file in the mounted filesystem. The shell asks the kernel to load it, the loader allocates memory and applies relocations, and the kernel starts it as a process. The program receives an argument vector and three standard descriptors. It can use the system-call table to read files, write output, create processes, and query the system.
+
+\begin{lstlisting}
+edit /home/hello.bas
+bas < /home/hello.bas
+\end{lstlisting}
+
+The example stays entirely on the C64. A native assembly program follows a similar path, except that \cmd{as} creates the executable:
+
+\begin{lstlisting}
+as /home/hello.s /home/hello
+/home/hello
+\end{lstlisting}
+
+The host-side compiler adds another step before the assembly source reaches the machine:
+
+\begin{lstlisting}
+python3 tools/cc.py hello.c > hello.s
+\end{lstlisting}
+
+\section{Native code and p-code}
+
+Native programs contain 6502 instructions and run directly on the processor. They are the smallest path to code that needs direct hardware or kernel access. The on-machine assembler produces this kind of executable. The native backend of \path{tools/cc.py} is also a source generator for the assembler.
+
+P-code programs contain instructions for Breadbox's compact virtual machine. The VM is implemented in 6502 code and is installed as the shared library \path{/lib/pvm}. A p-code program imports that library rather than carrying a private copy. The compiled BASIC \cmd{bas} uses the same VM, and the host compiler's \cmd{--pcode} backend targets it as well.
+
+The distinction matters when choosing a compiler backend. The native mini-C backend has static local and parameter storage and does not support recursion. The p-code backend supports recursion and a wider set of language features, including control-flow and system-call facilities needed by the BASIC compiler. Neither backend implements all of standard C.
+
+\section{The executable and loader contract}
+
+Breadbox stores programs in the CX relocatable executable format. The file contains a small header, a load image, and relocation information. The loader places the image in the user memory pool, adjusts addresses for the chosen page, allocates zeroed BSS, copies the argument vector, and transfers control to the program entry point.
+
+The CX format has three forms in 0.2: an ordinary program, a program importing one shared library, and a shared library. The byte-level layout and loader rules are in \Cref{ch:executable-format}. A compiled BASIC \path{.bx} file is a different format; it is interpreted by \cmd{brun}, not loaded as a CX executable.
+
+\section{The system interface}
+
+Assembly programs call the kernel through the fixed system-call table. The include file \path{include/breadbin.inc} defines the call addresses, argument registers, open flags, signals, and common error numbers. Each call is made with \cmd{jsr SYS\_NAME}. Arguments are passed in A, X, Y, and the zero-page words \cmd{r0}, \cmd{r1}, and \cmd{r2}. Carry clear indicates success; carry set indicates an error and A contains the error number.
+
+The interface covers process creation and control, file descriptors and pipes, directories and metadata, memory and time information, mounted devices, cache control, and explicit write-back with \cmd{SYS\_SYNC}. \Cref{ch:system-interface} documents the calling convention and groups the calls by purpose.
+
+\section{A development sequence}
+
+For a small program, work in the smallest loop that gives you useful feedback:
+
+\begin{enumerate}
+  \item Write and run a short BASIC program, or assemble a tiny native program.
+  \item Keep source files in \path{/home} and use the ordinary file and text tools to inspect them.
+  \item Add system calls only when the program needs services beyond computation and console output.
+  \item Use the process and file interfaces to compose with other programs rather than building every feature into one executable.
+  \item Keep the source alongside compiled output so that you can rebuild it after a kernel, library, or VM change.
+\end{enumerate}
+
+\section{What this toolchain is not}
+
+Breadbox 0.2 is a compact C64 environment, not a complete desktop development platform. The C compiler implements a subset, the assembler implements its own documented source language, and the p-code VM has a bounded memory and stack model. The system-call interface is small and specific to this operating system. Code written for another 6502 assembler, another C compiler, or another operating system may need changes before it can run here.
+
+The programming chapters describe the actual 0.2 contracts. The planned loader backport belongs to 0.3; it is not part of the 0.2 executable path described here. Other planned compiler and language work is likewise outside this release's promise.

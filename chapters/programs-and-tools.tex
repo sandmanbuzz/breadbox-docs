@@ -1,3 +1,301 @@
 \chapter{Programs and Tools}
 \label{ch:tools}
-\todo{Introduce editor, assembler, BASIC, diagnostic tools, modules, and the host-side development toolchain.}
+
+The shell gives you a way to name programs, pass arguments, connect input and output, and combine commands. This chapter turns to the programs themselves: the tools that make Breadbox useful once the prompt is familiar.
+
+Most commands are separate executable files in \path{/bin}. The shell finds the program, starts it, and connects its standard input, output, and error streams. A few operations are shell built-ins because they must change the shell itself or remain available when there is no free process slot. The shell chapter explains that boundary; this chapter is a field guide to the work the programs do.
+
+\section{Finding what is installed}
+
+Two commands answer different questions:
+
+\begin{lstlisting}
+help
+ls /bin
+\end{lstlisting}
+
+\cmd{help} displays \path{/etc/help}, a short, hand-maintained command summary. It is convenient, but it is not a complete inventory of every executable in the image. \cmd{ls /bin} shows the program names actually installed in this build. When the two disagree, trust the directory listing for availability and the program's own usage message for its syntax.
+
+A command name normally resolves to a file in \path{/bin}. A name containing a slash is treated as a path, so \cmd{/bin/grep} names the same program as \cmd{grep}. The shell supplies operators such as \path{|}, \path{>}, and \path{&}; each program supplies its own arguments and behaviour.
+
+\begin{remember}
+A command is not automatically a shell feature just because it is typed at the prompt. The shell interprets the command line; the program named by that line performs the requested work.
+\end{remember}
+
+\section{Files and directories}
+
+The everyday file commands form a small, consistent toolkit:
+
+\begin{description}
+  \item[\cmd{pwd}] Print the current working directory.
+  \item[\cmd{ls} \textit{[-l] [-a] [path...]}] List directory entries. \cmd{-l} requests the long listing; \cmd{-a} includes names beginning with a dot.
+  \item[\cmd{cat} \textit{[file...]}] Copy file contents to standard output. With no file operand, read standard input.
+  \item[\cmd{cp} \textit{source destination}] Copy a file. If the destination names a directory, copy the source into it.
+  \item[\cmd{mv} \textit{source destination}] Rename or move a file or directory. If the destination names a directory, move the source into it.
+  \item[\cmd{rm} \textit{file...}] Remove file entries.
+  \item[\cmd{mkdir} \textit{directory...}] Create directories.
+  \item[\cmd{rmdir} \textit{directory...}] Remove empty directories.
+  \item[\cmd{touch} \textit{file...}] Create files that do not exist. Existing files are left unchanged; this command does not update timestamps.
+  \item[\cmd{stat} \textit{file...}] Display inode and file metadata.
+\end{description}
+
+These commands operate on paths in the mounted filesystem namespace. The distinction between \cmd{rm} and \cmd{rmdir} matters: Breadbox does not provide a recursive tree-removal option. The filesystem chapter explains paths, directories, metadata, and the differences between c64fs and CBM DOS in detail.
+
+\section{Text tools: programs that compose}
+
+Many of the most useful commands are filters. A filter reads from standard input or a named file and writes its result to standard output. Because the programs share this convention, a pipeline can combine them without knowing their internal implementation.
+
+\subsection{Producing and inspecting text}
+
+\begin{description}
+  \item[\cmd{echo} \textit{[text...]}] Print its arguments, separated by spaces.
+  \item[\cmd{head} \textit{[-N] [file]}] Print the first ten lines by default, or the first \textit{N} lines when given a count such as \cmd{-5}.
+  \item[\cmd{tail} \textit{[-N] [file]}] Print the last ten lines by default, or the last \textit{N} lines with a count such as \cmd{-5}.
+  \item[\cmd{more} \textit{[file]}] Display text a page at a time. Press RETURN for the next page or \cmd{q} to stop.
+  \item[\cmd{hexdump} \textit{[file]}] Display bytes in hexadecimal and a character view, eight bytes per line.
+  \item[\cmd{wc} \textit{[file...]}] Count lines, words, and bytes. With no file operands, count standard input.
+\end{description}
+
+\cmd{head} is useful for checking the beginning of a file or the first output from a pipeline. \cmd{tail} is useful for inspecting its end. The 0.2 implementation seeks near the end of a file when possible, so it is much quicker on long files than reading the whole file into a small buffer. On a pipe, it must consume the incoming stream and retain only a 2 KB tail buffer; very old lines can therefore fall outside the retained data.
+
+\subsection{Selecting and transforming lines}
+
+\begin{description}
+  \item[\cmd{grep} \textit{[-v] [-c] pattern [file]}] Print lines containing \textit{pattern}. \cmd{-v} selects lines that do not contain it; \cmd{-c} prints the number of matching lines instead of the lines themselves.
+  \item[\cmd{cut} \textit{-c LIST | -f LIST [-d C] [file]}] Select character positions with \cmd{-c}, or delimiter-separated fields with \cmd{-f}. Lists are one-based and may contain positions and ranges such as \cmd{1,3-5,8-}. Field mode uses TAB by default; \cmd{-d C} selects another single-character delimiter.
+  \item[\cmd{sort} \textit{[-r] [file]}] Sort lines; \cmd{-r} reverses the order.
+  \item[\cmd{uniq} \textit{[-c] [-d] [-u] [file]}] Collapse adjacent runs of equal lines. \cmd{-c} prefixes each retained line with its count, \cmd{-d} prints only repeated lines, and \cmd{-u} prints only lines that occur once.
+  \item[\cmd{tee} \textit{[-a] file...}] Copy standard input to standard output and to one or more files. \cmd{-a} appends instead of replacing the destination files.
+\end{description}
+
+These tools have deliberately finite memory. \cmd{cut} and \cmd{uniq} accept lines up to 255 bytes. \cmd{sort} holds its input in memory and is limited to 8 KB of text and 255 lines; it is not an external merge sort for arbitrarily large files. \cmd{uniq} compares adjacent lines only, so sort first when you want equal lines gathered together.
+
+\begin{trythis}[Build a report]
+Select matching help entries, sort them, collapse adjacent duplicates, and count the result:
+
+\begin{lstlisting}
+cat /etc/help | grep system | sort | uniq | wc
+\end{lstlisting}
+
+Try a different search word. Add \cmd{tee /home/report} before \cmd{wc} to keep a copy of the text while it continues down the pipeline. The shell chapter explains the pipe operator; this example is about choosing programs whose input and output conventions fit together.
+\end{trythis}
+
+\section{Inspecting the running system}
+
+These commands report live state rather than fixed information:
+
+\begin{description}
+  \item[\cmd{ps}] List processes and their process IDs.
+  \item[\cmd{free}] Report memory usage and available process memory.
+  \item[\cmd{df}] Report free space on the root filesystem and \path{/tmp}; it is not a general report for every mounted volume.
+  \item[\cmd{uptime}] Show time since boot and the number of processes.
+  \item[\cmd{date} \textit{[time]}] Display the time-of-day clock, or set it with \cmd{hh:mm[:ss]}.
+  \item[\cmd{uname}] Print the system name.
+  \item[\cmd{version}] Print the Breadbox version.
+  \item[\cmd{sleep} \textit{seconds}] Wait for the requested number of seconds.
+  \item[\cmd{clear}] Clear the display.
+  \item[\cmd{count}] Print an increasing count once per second, indefinitely.
+\end{description}
+
+Use \cmd{ps} when you need process IDs, \cmd{free} when memory is the question, and \cmd{df} when filesystem space is the question. They describe different resources. For process control, \cmd{jobs} is a shell built-in that reports background children known to that shell, while \cmd{ps} reports the system process table. \cmd{kill} is available both as a shell built-in and as an executable; its general form is \cmd{kill [-signal] pid...}. The built-in can still signal a process when there is no free slot to start another executable. See \Cref{ch:processes} for scheduling, signals, and the shared process limit.
+
+\section{Interactive programs}
+
+Not every useful program is a filter. Some take over the screen or read keys directly.
+
+\subsection{The full-screen editor}
+
+Run \cmd{edit} with an optional file name:
+
+\begin{lstlisting}
+edit /home/notes.txt
+\end{lstlisting}
+
+With a file name, the editor loads that file; without one, it starts with an empty buffer. On the standard 40-column console it uses 24 rows for text and the bottom row for status. Its in-memory text buffer is limited to 12 KB; a larger file is refused rather than silently truncated.
+
+The main controls are:
+
+\begin{description}
+  \item[Cursor keys] Move through the text; HOME moves to the start of the line.
+  \item[DEL] Delete the character before the cursor.
+  \item[RETURN] Insert a newline.
+  \item[CTRL-O or F1] Save the file.
+  \item[CTRL-X or F7] Quit. If there are unsaved changes, confirm by pressing the quit key again.
+  \item[CTRL-K] Delete the current line.
+  \item[CTRL-L or CLR] Redraw the screen.
+\end{description}
+
+The shell's DEL behaviour is different: at the prompt it backspaces at the end of the command line. Inside \cmd{edit}, the cursor can move and DEL acts at that cursor position. Do not assume the shell line editor and the full-screen editor have identical controls.
+
+\subsection{Games and display settings}
+
+\cmd{chess} and \cmd{tetris} are interactive programs rather than text filters. They use the console directly.
+
+\cmd{theme} changes the screen colour theme; without a name it reapplies the saved theme. The selected theme is saved in \path{/etc/theme} and applied during boot, so it is a system setting rather than a one-session decoration.
+
+\cmd{turbo} displays or changes the CPU speed on a C64 Ultimate. Its forms are \cmd{turbo}, \cmd{turbo off}, \cmd{turbo max}, or \cmd{turbo N} for a speed index. It depends on the Ultimate's Turbo Registers feature; on a machine without that interface, there is no CPU speed control to use. It does not change the speed of a stock C64. Disk-bus timing remains a separate constraint; do not treat turbo mode as a way to accelerate every disk operation.
+
+\section{Arithmetic and programming}
+
+\subsection{The calculator}
+
+\cmd{calc} evaluates a signed 16-bit integer expression:
+
+\begin{lstlisting}
+calc 2+3*4
+echo '7*(2-5)' | calc
+\end{lstlisting}
+
+Arguments are joined into one expression. With no arguments, \cmd{calc} reads one expression per line from standard input, so it can be used in a pipeline. It supports addition, subtraction, multiplication, division, remainder, unary minus, and parentheses. Division truncates toward zero; the remainder follows the sign of the dividend. Values are limited to the signed 16-bit range, and expression nesting is limited to six levels. A bad expression is reported on standard error; if any input line fails, the program exits with status 1.
+
+\subsection{The integer BASIC interpreter}
+
+The original small integer interpreter remains available as \cmd{basic}:
+
+\begin{lstlisting}
+basic
+basic /home/demo.bas
+\end{lstlisting}
+
+It is a compact interpreter for integer programs. It is useful for short examples and for running existing small programs written for its limited dialect, but it is not the new compiled BASIC described in \Cref{ch:basic}. The two programs have different language features and should not be treated as interchangeable.
+
+\subsection{The compiled BASIC and its runner}
+
+Breadbox 0.2 adds \cmd{bas}, a Microsoft-style BASIC that compiles programs to the shared p-code virtual machine. It supports fixed-point decimal numbers, integer variables, strings, arrays, INPUT, and program files. Start it interactively with \cmd{bas}, or run a text program through standard input:
+
+\begin{lstlisting}
+bas
+bas < /home/hello.bas
+\end{lstlisting}
+
+A program can save its source with \cmd{SAVE}, load source with \cmd{LOAD}, or compile to a runnable \path{.bx} file with the immediate command \cmd{BUILD}. \cmd{BUILD} is not a numbered BASIC statement; place it unnumbered at the end of the input when compiling. The command writes p-code to standard output, and \cmd{brun} runs the resulting file without carrying the BASIC editor and compiler:
+
+\begin{lstlisting}
+echo BUILD >> /home/hello.bas
+bas < /home/hello.bas > /home/hello.bx
+brun /home/hello.bx
+\end{lstlisting}
+
+The \path{.bx} file is p-code for the shared runtime in \path{/lib/pvm}, not a CX native executable. The \cmd{bas} language and compiled-file workflow are covered in \Cref{ch:basic}. The command reference lists the program names and their invocation forms.
+
+\subsection{The on-machine assembler}
+
+The \cmd{as} command is a two-pass 6502 assembler that runs on the C64. Its basic form is:
+
+\begin{lstlisting}
+as source.s program
+\end{lstlisting}
+
+The first operand is assembly source; the second is the name of the executable to create. The assembler reads source from a file and writes a relocatable Breadbox executable, which can then be invoked like another command. The assembler language, system-call names, and limits are described in \Cref{ch:assembly}.
+
+\section{Accounts and identity}
+
+The account commands are:
+
+\begin{description}
+  \item[\cmd{login}] Prompt for a user name and, when configured, a password; then start that user's shell.
+  \item[\cmd{whoami}] Print the user name associated with the current user ID.
+  \item[\cmd{passwd} \textit{[user]}] Change a password. Root may change another user's password; an ordinary user changes their own.
+\end{description}
+
+The account database and startup configuration determine whether a particular image uses a login prompt. A command being present in \path{/bin} does not by itself mean that login is required.
+
+\section{Storage controls and kernel modules}
+
+The storage chapter explains mounting, unmounting, formatting, and disk exchange. The command names are gathered here for quick lookup:
+
+\begin{description}
+  \item[\cmd{mount} \textit{[drive directory]}] List mounted volumes, or mount a drive on a directory. \cmd{mount uci /u} mounts the Ultimate's file storage at \path{/u}.
+  \item[\cmd{umount} \textit{directory}] Detach a mounted volume.
+  \item[\cmd{format} \textit{drive [cbm|c64fs] [name]}] Destructively format a disk in a supported secondary drive.
+  \item[\cmd{eject}] Prepare the boot disk for removal in a single-drive setup with a suitable REU block cache.
+  \item[\cmd{reattach}] Reconnect the boot disk after it has been returned to the boot device.
+  \item[\cmd{cache} \textit{[stat|off|on|flush]}] Inspect or control the REU block cache for the boot drive.
+  \item[\cmd{sync}] Write changed disk blocks back immediately.
+\end{description}
+
+\cmd{cache stat} reports cache state and counters. \cmd{cache off} bypasses cached reads while writes continue to keep the cache coherent; \cmd{cache on} enables it again; \cmd{cache flush} discards its contents. This is the REU block cache, not the contents of the REU filesystem at \path{/tmp}. \cmd{sync} flushes the separate write-back buffer cache; it is the command to use before switching off after recent disk changes.
+
+Kernel modules extend the running system without making every optional driver permanently resident. The \cmd{mod} command lists, loads, and unloads them:
+
+\begin{lstlisting}
+mod ls
+mod load /lib/km/d81
+mod ls
+mod unload SLOT
+\end{lstlisting}
+
+Replace SLOT with the actual slot number shown by \cmd{mod ls}; slot assignments depend on load order. \cmd{mod ls} lists loaded modules and their slots. Loading and unloading with \cmd{mod} are restricted to root. Unloading uses the slot reported by \cmd{mod ls}, as in \cmd{mod unload SLOT}. Some modules are managed by the command that needs them: mounting UCI loads its module, and unmounting that filesystem releases it. Do not manually unload a module while a mounted volume or active subsystem depends on it.
+
+\subsection{Optional 80-column console}
+
+The \cmd{con80} module provides an 80-column by 25-row console. The standard 40-column console remains the default. The supported way to enable the 80-column console is to create \path{/etc/con80} containing \cmd{1} and reboot:
+
+\begin{lstlisting}
+echo 1 > /etc/con80
+\end{lstlisting}
+
+At boot, the initial process loads the module before starting the shell. Loading it later from an ordinary running shell generally fails with \cmd{ENODEV}, because the shell's memory image occupies pages that the module needs. Removing the module restores the standard 40-column console. The software-rendered display scrolls more slowly on a stock 1 MHz C64; the module does not require an REU or an Ultimate.
+
+The 80-column font includes glyphs such as braces and tilde that can be displayed even though the C64 keyboard has no keys to type them. The backtick glyph is not displayed. These are keyboard and character-set limits, not missing files or shell syntax.
+
+\subsection{Optional disk modules}
+
+The \path{/lib/km} directory contains optional drivers and extensions. The \cmd{d81} module enables c64fs volumes on 1581 media; it does not make ordinary CBM DOS 1581 disks mountable as c64fs. The \cmd{fast} module provides a drive-side block-transfer path for c64fs on a 1541. It is included only in a kernel built with JiffyDOS byte routines (\cmd{JIFFY=1}); on a build that includes it, load it with \cmd{mod load /lib/km/fast}. CBM DOS volumes continue to use their ordinary path. The experimental \cmd{1581} acceleration module is \cmd{LAB=1}-only and is not shipped in the standard image. It is distinct from \cmd{d81}, which supplies 1581 c64fs geometry.
+
+The 0.2 release notes record both Ultimate emulation and physical 1541 measurements. The module was faster than the standard protocol in the recorded physical 1541 trial; on an Ultimate's emulated 1541 with a JiffyDOS drive ROM, reads were faster but writes were slightly slower than plain JiffyDOS. Emulated stock-ROM measurements also showed a gain. Transfer rates vary by drive and ROM; these measurements are evidence for those configurations, not a universal guarantee.
+
+\begin{caution}[Physical JiffyDOS 1541 write limitation]
+On a real 1541 fitted with a JiffyDOS ROM, formatting or writing a disk can fail with an I/O error. Reads were not seen to fail. A retry may succeed, but check the resulting copy before relying on it. The C64 Ultimate's emulated 1541 is not affected by this reported issue; on an Ultimate, use its emulated drive for formatting and writes.
+\end{caution}
+
+\subsection{The Ultimate's file storage}
+
+UCI v1 is a current user-facing feature on a C64 Ultimate with its Command Interface enabled. Mount the Ultimate's file tree at a directory:
+
+\begin{lstlisting}
+mount uci /u
+ls /u
+\end{lstlisting}
+
+Ordinary Breadbox file operations then work through that mount. UCI v1 supports directories and executable files, and accepts host filenames longer than c64fs's 14-character component limit. Its directory listings truncate longer names to 14 characters and mark the cut with a tilde; file sizes and positions are limited to 16 MiB. It is a file-storage interface, not a general network facility. Its transfer-reporting caveats are described in \Cref{ch:storage}. Unmount it when finished:
+
+\begin{lstlisting}
+umount /u
+\end{lstlisting}
+
+\section{Host-side development tools}
+
+Some development tools run on the computer used to build the disk, not on the C64. They live in the product source tree and are not commands installed in \path{/bin}.
+
+The small C-subset compiler \path{tools/cc.py} translates a restricted C-like language into assembler source:
+
+\begin{lstlisting}
+python3 tools/cc.py hello.c > hello.s
+\end{lstlisting}
+
+Copy \path{hello.s} to a Breadbox filesystem and assemble it on the C64 with \cmd{as}. The native-code backend supports a deliberately small integer-and-pointer language; its local and parameter storage is static, so it does not support recursion. It is not a standards-compliant C compiler.
+
+The \cmd{--pcode} backend targets the shared p-code virtual machine instead:
+
+\begin{lstlisting}
+python3 tools/cc.py --pcode hello.c > hello.s
+\end{lstlisting}
+
+That path is used by the compiled BASIC and other p-code programs. The host build assembles and links the result with \path{tools/pvmlink.py} and the shared \path{/lib/pvm} runtime. It supports recursion and additional language features, but it is still a restricted C subset. The two backends are not interchangeable in every detail.
+
+Other host-side tools support image construction and executable packaging. \path{tools/mkimage.py} builds and inspects c64fs images and upgrades older images; the disk-image workflow is covered in \Cref{ch:storage}. \path{tools/cx.py} packages linked binaries into Breadbox's relocatable executable format. These tools are normally used by the build process rather than invoked on the C64.
+
+\section{Choosing a tool}
+
+A useful way to approach an unfamiliar task is to identify the kind of work before choosing a command:
+
+\begin{itemize}
+  \item To inspect or change a file tree, start with \cmd{ls}, \cmd{stat}, \cmd{cat}, and the file operations in \Cref{ch:files}.
+  \item To inspect or transform text, use \cmd{grep}, \cmd{cut}, \cmd{sort}, \cmd{uniq}, \cmd{head}, \cmd{tail}, and \cmd{wc}. Connect them with pipes instead of writing intermediate files unless you need to keep the result.
+  \item To understand a running system, compare \cmd{ps}, \cmd{free}, \cmd{df}, and \cmd{uptime}; each describes a different resource.
+  \item To edit or create software on the machine, use \cmd{edit}, \cmd{bas}, \cmd{basic}, or \cmd{as}, depending on the language and task.
+  \item To add hardware or filesystem capability, inspect module requirements before loading one.
+\end{itemize}
+
+When a command fails, separate the layers. Did the shell parse the line as intended? Did it find and start the program? Did the program accept the arguments? Did the filesystem, device, or kernel operation then succeed? That sequence connects this chapter back to the shell, files, storage, and process chapters—and gives you a disciplined way to diagnose a failure rather than treating every error as a shell problem.

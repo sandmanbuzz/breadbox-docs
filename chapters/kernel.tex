@@ -1,3 +1,62 @@
-\chapter{Kernel Architecture}
+\chapter{The Kernel}
 \label{ch:kernel}
-\todo{Explain interrupts, scheduler, context switching, process table, memory management, system calls, and synchronization.}
+
+\index{kernel}
+\index{scheduler}
+\index{system-call interface}
+\index{write-back cache}
+\index{IEC bus}
+
+The kernel is the resident core of Breadbox. It owns the machine's interrupt path, process scheduler, memory allocator, system-call table, filesystem namespace, block devices, and console. Programs do not call private kernel labels; they use the system-call interface described in \Cref{ch:system-interface}.
+
+\section{A small resident core}
+
+The kernel is split into code that is always resident and facilities that can be loaded as modules. The resident core contains the scheduler, process and file tables, page allocator, filesystem core, console and keyboard drivers, block cache, and IEC disk routines. Optional modules add a display mode or a filesystem/drive capability without occupying memory on every machine.
+
+The kernel is linked into several address regions. Its fixed system-call table begins at \cmd{\$CF00}; each entry is a three-byte jump. A program assembled with the supplied system names calls an entry by name rather than depending on a private function address.
+
+\section{Interrupts and scheduling}
+
+The kernel installs its own IRQ vector. The IRQ entry saves the interrupted registers, distinguishes a hardware interrupt from a 6502 BRK instruction, and dispatches the relevant timer, keyboard, or system work. The timer maintains the jiffy clock and marks when another process should run.
+
+User processes are preemptible. At a safe return point, the scheduler can save the current context and select another ready process. A process that waits for input, a pipe, a timer, or a child is blocked until the awaited event occurs. The kernel itself is not preempted in the middle of a kernel operation; a long disk transfer can therefore pause all user processes while the IEC driver owns the bus.
+
+The scheduler is deliberately compact. The system has eight process slots in 0.2, including the initial process and the shell. Each slot has a saved register/stack context, identity, working directory, and descriptor state. See \Cref{ch:processes} for the user-visible model.
+
+\section{System calls}
+
+A system call is entered through the fixed table. The assembly interface uses A, X, Y and the three zero-page words \cmd{r0}, \cmd{r1}, and \cmd{r2}. The carry flag reports success or failure; A contains errno on failure. This convention is small enough for native 6502 programs and avoids requiring a large runtime library.
+
+The call set includes process control, file descriptors, pipes, directory operations, metadata, memory and filesystem queries, mount operations, disk/cache services, and explicit write-back. \cmd{SYS\_LSEEK} and \cmd{SYS\_SYNC} are part of the 0.2 interface. The complete call list and argument conventions are in \Cref{ch:system-interface}.
+
+\section{Files and devices}
+
+The kernel presents a single path namespace rooted at \path{/}. Path lookup crosses mount points, so a program can use the same file calls on the boot disk, a secondary drive, the REU RAM disk, or UCI storage. The filesystem backend determines which operations are supported. c64fs has directories and executable files; CBM DOS is a flat exchange filesystem; the REU uses a volatile c64fs volume.
+
+Open files are represented by descriptors local to each process and entries in a shared open-file table. Pipes are kernel-managed byte streams. A file descriptor can therefore refer to a console, a file, or a pipe without the calling program needing a different API for each case.
+
+\section{Disk I/O and caching}
+
+The block layer translates filesystem requests into 256-byte block reads and writes. A small buffer cache sits in front of the physical or emulated drive. In 0.2, this filesystem buffer cache is write-back: changed blocks are written when they are evicted, when the system becomes idle, when a file is closed or a filesystem is detached, when a process exits, or when the dirty data reaches its age limit. \cmd{sync} requests an immediate flush.
+
+The REU boot-drive cache is a separate, write-through cache. It keeps copies of boot-drive blocks in REU memory so the system can temporarily release the drive for a disk swap. The \cmd{cache} command controls that facility; it does not disable the ordinary filesystem buffer cache.
+
+The two caches have different jobs and different durability rules. The write-back buffer cache can hold recent changes for about 8.5 seconds; the REU block cache mirrors boot-drive blocks and is kept coherent with writes. The user-facing rules are in \Cref{ch:storage}.
+
+\section{The serial drive path}
+
+Breadbox drives a 1541-compatible device through the IEC serial bus. The kernel uses drive commands for sector access and its own bit-level transfer routines. If a connected drive has JiffyDOS support, the JiffyDOS byte protocol can be used automatically. The optional \cmd{fast} module adds a drive-side block path for c64fs on a 1541 and requires a kernel built with \cmd{JIFFY=1}.
+
+The IEC driver is not re-entrant. While it is driving a transfer, interrupts and other user processes cannot make progress through a second disk operation. This is an important practical limit of a single-CPU C64 system, even though the scheduler supports concurrent user processes.
+
+\section{Kernel modules}
+
+Modules are relocatable images with an initialisation and finalisation entry point. They are checked against the kernel API identity before loading. The loader allocates their memory from the high end of the user pool and records them in a bounded module table. Unloading calls the module's finaliser and returns its pages.
+
+The module interface is intentionally narrow. It is used by optional console and filesystem/drive facilities, not as a promise that arbitrary third-party drivers can be loaded without matching the running kernel. The module user guide is in \Cref{ch:modules}.
+
+\section{Design limits}
+
+The kernel is built for the C64's memory and processor constraints. It has a fixed process table, bounded descriptor and mount tables, a small number of block buffers, and a non-reentrant IEC driver. The filesystem does not provide a journaling transaction layer. The system favours a small set of explicit services over a large POSIX compatibility surface.
+
+Those limits are part of the 0.2 contract. They are not hidden behind a desktop-style abstraction: the process limit, file-system differences, write-back window, and hardware dependencies are described where users encounter them.

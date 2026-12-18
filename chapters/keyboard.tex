@@ -1,7 +1,7 @@
 \chapter{The C64 Keyboard and Screen}
 \label{ch:keyboard}
 
-A C64 keyboard is not a small PC keyboard. Some characters used constantly in shell examples are printed differently, produced with a modifier, or displayed as platform-specific glyphs.
+A C64 keyboard is not a small PC keyboard. Some characters used constantly in shell examples are printed differently, produced with a modifier, or displayed as platform-specific glyphs. This chapter establishes the notation used throughout the book and separates the shell's line editor from the full-screen editor.
 
 \begin{longtable}{@{}p{0.34\textwidth}p{0.58\textwidth}@{}}
 \toprule
@@ -13,16 +13,28 @@ Character or notation & C64 keyboard action or meaning \\
 \texttt{\textasciicircum O}, \texttt{\textasciicircum X}, \texttt{\textasciicircum K} & Conventional control-key notation: hold CTRL and press the letter. It does not mean type a caret followed by a letter. \\
 \texttt{\#} & SHIFT + 3. \\
 \texttt{\_} & The LEFT-ARROW key position. \\
-DEL & Backspace in the shell line editor and \cmd{edit}. \\
+DEL & Backspace in the shell line editor; delete-before-cursor in the full-screen editor. \\
 \bottomrule
 \end{longtable}
 
 \section{Shell editing}
-DEL erases the character before the cursor. CTRL-I invokes TAB completion. CTRL-D on an empty command line signals end-of-input. The cursor UP and DOWN keys recall recent command lines.
+
+The shell's line editor works at the end of the command line. It has no cursor movement or forward-delete command. DEL backspaces over the last character. UP-ARROW and DOWN-ARROW move through the recent command history. CTRL-I invokes TAB completion, and CTRL-D on an empty command line signals end-of-input.
+
+Do not confuse the C64's printed up-arrow glyph with the control-key notation used in this manual. For example, \texttt{\textasciicircum O} means hold CTRL and press O; it does not mean type the up-arrow character followed by O.
 
 \section{The full-screen editor}
-Cursor keys move around; HOME goes to the start of the current line; DEL backspaces; RETURN inserts a new line. CTRL-O or F1 saves; CTRL-X or F7 quits; CTRL-K deletes the current line. If there are unsaved changes, quitting requires a second quit command.
+
+The \cmd{edit} program has a movable cursor. Cursor keys move around; HOME goes to the start of the current line; DEL deletes the character before the cursor; RETURN inserts a new line. CTRL-O or F1 saves; CTRL-X or F7 quits; CTRL-K deletes the current line. CTRL-L or CLR redraws the screen. If there are unsaved changes, quitting requires a second quit command.
+
+The editor's DEL key therefore acts at the cursor position, unlike the shell's DEL key, which only backspaces at the end of the line.
+
+\section{The 40-column and 80-column displays}
+
+The standard console is 40 columns. The optional \cmd{con80} module provides an 80-column by 25-row software-rendered display and is enabled at boot through \path{/etc/con80}; it is not a live toggle in an ordinary shell session. See \Cref{ch:tools,ch:hardware} for the setup and memory requirements.
+
+The 80-column font can display braces and tilde, but the C64 keyboard has no keys for typing those characters. The backtick does not display. This distinction matters when reading a program listing: a glyph may be visible in a file or on the screen without being directly typeable from the keyboard.
 
 \begin{remember}
-The shape of a glyph is not its character code. A symbol that looks like an arrow on the C64 display may be rendered as punctuation in a modern terminal or printed manual.
+The shape of a glyph is not its character code. A symbol that looks like an arrow on the C64 display may be rendered as punctuation in a modern terminal or printed manual. When entering shell examples, follow the key instructions, not the appearance of a modern keyboard.
 \end{remember}

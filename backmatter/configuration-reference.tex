@@ -1,3 +1,98 @@
-\chapter{Configuration Reference}
+\chapter{Configuration and System Files}
 \label{app:configuration}
-\todo{Collect build variables, runtime hardware tiers, module availability, and configuration compatibility matrices.}
+
+Breadbox 0.2 keeps its user-visible configuration in a small set of files under \path{/etc}. Most facilities do not require a configuration file; the defaults are chosen so that the system boots on a STOCK C64 and STOCK 1541.
+
+\section{Files under /etc}
+
+\begin{description}
+  \item[\path{/etc/help}] The compact command summary displayed by \cmd{help}. It is maintained separately from the executable directory and may omit programs. Use \cmd{ls /bin} for the actual installed inventory.
+  \item[\path{/etc/motd}] Message of the day displayed by the initial process before login or the shell.
+  \item[\path{/etc/passwd}] Account records. The supplied image contains \cmd{root} (UID 0, home \path{/}) and \cmd{user} (UID 1, home \path{/home}); both begin with an empty password field. Use \cmd{passwd} to set passwords.
+  \item[\path{/etc/theme}] The selected console theme. The \cmd{theme} command writes this file; \path{/bin/init} applies it during boot. Valid names are \cmd{green}, \cmd{c64}, \cmd{amber}, \cmd{mono}, \cmd{paper}, and \cmd{night}.
+  \item[\path{/etc/con80}] Optional boot setting for the 80-column console. Put \cmd{1} in this file and reboot; the initial process loads \cmd{con80} before starting the shell. The file is absent by default.
+  \item[\path{/etc/build}] Build revision string stamped into the disk image. It is useful when reporting which build is running; it is not a user preference file.
+\end{description}
+
+\section{Standard directories}
+
+\begin{tabularx}{\textwidth}{@{}p{0.32\textwidth}X@{}}
+\toprule
+Path & Purpose \\
+\midrule
+\path{/bin} & Executable programs. \\
+\path{/etc} & System configuration and account files. \\
+\path{/home} & Home directory for the ordinary \cmd{user} account. \\
+\path{/lib} & Shared runtime libraries and kernel modules. \\
+\path{/lib/km} & Optional kernel modules. \\
+\path{/lib/pvm} & Shared p-code virtual-machine library used by compiled BASIC and p-code programs. \\
+\path{/mnt} & Supplied mount point for secondary disks. \\
+\path{/tmp} & Temporary directory; an REU-backed volatile c64fs volume when an REU is available. \\
+\bottomrule
+\end{tabularx}
+
+The root filesystem is mounted at \path{/}. The boot device is the one selected by the DOS bootstrap; device 8 is usual but not universal. The REU-backed \path{/tmp} volume is created at boot and is empty after a restart.
+
+\section{Display configuration}
+
+The standard console is 40 columns. To enable the optional 80-column display, create \path{/etc/con80} with one line containing \cmd{1}:
+
+\begin{lstlisting}
+echo 1 > /etc/con80
+\end{lstlisting}
+
+Reboot. The initial process reads the file and loads \cmd{con80} before starting the shell. Loading the module later from an ordinary shell generally fails because the shell already occupies pages that the module needs. Remove the file and reboot to return to the standard 40-column console.
+
+The selected colour theme is stored in \path{/etc/theme}. For example:
+
+\begin{lstlisting}
+theme amber
+\end{lstlisting}
+
+The command both changes the current display and saves the selected theme for the next boot. Running \cmd{theme} without an argument reapplies the saved theme or the default.
+
+\section{Accounts}
+
+The shipped account file contains two records:
+
+\begin{lstlisting}
+root::0:/
+user::1:/home
+\end{lstlisting}
+
+The fields are account name, password field, numeric user ID, and home directory. The empty password field means no password is set. The root account can perform administrative operations such as module loading; the ordinary account owns its own files and can change its own password. Root can change another account's password with \cmd{passwd user}.
+
+A login prompt is used when the account database is present. An image without \path{/etc/passwd} can start directly at the shell; the presence of the \cmd{login} executable alone does not force login mode.
+
+\section{Build-time options}
+
+The product Makefile exposes a small number of build options that affect the image:
+
+\begin{description}
+  \item[\cmd{JIFFY=1}] Default. Includes the JiffyDOS byte-transfer routines and the optional \cmd{fast} 1541 module. Setting \cmd{JIFFY=0} removes those routines and the module.
+  \item[\cmd{CACHE=1}] Default. Starts with the REU boot-drive block cache enabled when a suitable REU is present. \cmd{CACHE=0} builds a kernel whose REU cache remains off until \cmd{cache on} is issued.
+  \item[\cmd{NBUF=6}] Default. Sets the number of filesystem block buffers in the write-back cache. The 0.2 default is six 256-byte buffers.
+  \item[\cmd{LAB=1}] Optional. Includes lab-only experimental modules such as the 1581 acceleration module; these are not part of the standard 0.2 image.
+\end{description}
+
+These are build-time settings, not shell environment variables. They do not change the user-facing commands. A kernel built without JiffyDOS routines cannot load the \cmd{fast} module; a build with the REU cache disabled can still use \path{/tmp} when REU memory is available, but cannot use the single-drive eject workflow until the cache is enabled and available.
+
+\section{Resource limits}
+
+\begin{tabularx}{\textwidth}{@{}p{0.32\textwidth}X@{}}
+\toprule
+Resource & Breadbox 0.2 limit \\
+\midrule
+Processes & 8 total \\
+Descriptors per process & 8 \\
+Open-file table & 24 entries system-wide \\
+Mounted volumes & 4, including \path{/tmp} \\
+Kernel module slots & 4 \\
+Resident shared-library slots & 2 \\
+c64fs inodes & 128 per volume; inode zero reserved \\
+c64fs maximum file size & 35,840 bytes \\
+c64fs name length & 14 characters \\
+\bottomrule
+\end{tabularx}
+
+The limits share the same physical memory and kernel tables. Starting more programs does not create more process slots; opening more files does not create more descriptors; and loading modules reduces the pages available to ordinary programs. See \Cref{ch:memory,ch:processes,ch:filesystem-internals} for the practical consequences.

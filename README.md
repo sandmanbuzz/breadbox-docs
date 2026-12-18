@@ -2,7 +2,7 @@
 
 Source for the *Breadbox: The Complete Manual* project.
 
-The book is authored in LaTeX and built with `make`. The initial document architecture is being established; see the build instructions and source layout as they land.
+The book is authored in LaTeX and built with `make`. The repository now contains a substantial working draft of the complete 0.2 manual: guided use, programming material, implementation chapters, and reference appendices. The draft is intentionally open to a later full editorial and technical review.
 
 This repository is separate from the Breadbox operating-system source repository. The manual describes released and observed behavior, and marks implementation-dependent details explicitly.
 

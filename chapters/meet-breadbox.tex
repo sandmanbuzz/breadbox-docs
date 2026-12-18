@@ -1,6 +1,16 @@
 \chapter{Meet Breadbox}
 \label{ch:meet-breadbox}
 
+\index{shell}
+\index{c64fs}
+\index{CBM DOS}
+\index{CX executable}
+\index{BASIC}
+\index{REU}
+\index{UCI}
+\index{KERNAL}
+\index{process limit}
+
 \Breadbox{} is a small, Unix-like operating system for the Commodore~64. It turns the machine into a self-contained environment for running programs, organizing files, and writing new software. The system is deliberately built around the constraints of the C64: a 6510 processor, a small address space, serial disk drives, and optional memory and storage expansions.
 
 This is not a desktop operating system squeezed into an emulator, nor a BASIC program that imitates a command prompt. Breadbox has a kernel, independently loaded programs, a filesystem, and a scheduler. The command line is the place where these pieces meet.
@@ -21,19 +31,19 @@ cat /home/readme | grep unix | wc
 
 This pipeline runs three programs. The output of \cmd{cat} becomes the input of \cmd{grep}; the output of \cmd{grep} becomes the input of \cmd{wc}. The pipe is a kernel-managed buffer, not a temporary file and not a special feature built into those commands. If a pipe is empty, its reader waits; if it is full, its writer waits. Closing the read end while a writer is still writing produces the usual broken-pipe condition, \cmd{SIGPIPE}.
 
-The same separation applies to background work. A command followed by \path{\&} can continue while the shell accepts another command. The kernel's timer interrupt drives a round-robin scheduler, and the shell can ask the kernel for process and job information. RUN/STOP is delivered as an interrupt signal to the foreground job; \cmd{kill} can signal a process by its process ID.
+The same separation applies to background work. A command followed by \cmd{\&} can continue while the shell accepts another command. The kernel's timer interrupt drives a round-robin scheduler, and the shell can ask the kernel for process and job information. RUN/STOP is delivered as an interrupt signal to the foreground job; \cmd{kill} can signal a process by its process ID.
 
 This is a small system, not an unlimited pool of processes. The current kernel supports at most eight process slots, shared by the shell, commands, and other system processes. Background work is useful, but it is not free: every running program occupies part of a tightly managed memory pool, and a process waiting for input still exists even while it is not using the processor. The process chapter explains the lifecycle, states, signals, and practical limits in more detail.
 
 \section{Files, paths, and devices}
 
-Breadbox presents a hierarchical filesystem. Paths begin at \\\path{/}; directories can contain files and other directories; and the shell maintains a current working directory. Programs use the same file interface whether a path refers to the boot volume, a mounted disk, or a device node.
+Breadbox presents a hierarchical filesystem. Paths begin at \path{/}; directories can contain files and other directories; and the shell maintains a current working directory. Programs use the same file interface whether a path refers to the boot volume, a mounted disk, or a device node.
 
 The native filesystem is called c64fs. It uses inodes, directories, and a block bitmap, and its current on-disk format is version~2. The boot disk is a hybrid: its ordinary Commodore DOS directory contains the boot program, while the Breadbox filesystem occupies raw sectors elsewhere on the disk. This arrangement lets a C64 load the boot program in the familiar way while Breadbox uses its own filesystem after the kernel starts.
 
-The system can also work with ordinary CBM DOS disks. Those volumes are presented as a flat directory rather than being mistaken for c64fs. A loadable geometry module supports c64fs volumes on 1581-format disks; it does not make an ordinary CBM DOS disk on a 1581 mountable. On supported Ultimate hardware, UCI exposes the machine's file storage through a mounted filesystem as well.
+The system can also work with ordinary CBM DOS disks. Those volumes are presented as a flat directory rather than being mistaken for c64fs. A loadable geometry module supports c64fs volumes on 1581-format disks; it does not make an ordinary CBM DOS disk on a 1581 mountable. On a C64 Ultimate with its Command Interface enabled, UCI v1 exposes the machine's file storage through a mounted filesystem as well. This is a file-storage interface, not a networking feature. UCI v1's name, size, and transfer-reporting limits are described in \Cref{ch:storage}.
 
-The important idea is that a path describes where a file is in the system's namespace; it does not tell you what physical medium stores it. The boot disk appears at path{/}, an available REU is mounted at \\path{/tmp}, and other volumes can be attached at directories chosen as mount points. Once mounted, programs use the same path and file operations to reach them. The underlying volume types still matter, however: a CBM DOS disk is a useful exchange medium, but it does not acquire c64fs directories or become a place from which Breadbox can launch programs.
+The important idea is that a path describes where a file is in the system's namespace; it does not tell you what physical medium stores it. The boot disk appears at \path{/}, an available REU is mounted at \path{/tmp}, and other volumes can be attached at directories chosen as mount points. Once mounted, programs use the same path and file operations to reach them. The underlying volume types still matter, however: a CBM DOS disk is a useful exchange medium, but it does not acquire c64fs directories or become a place from which Breadbox can launch programs.
 
 \begin{underhood}
 The filesystem code is in the kernel, not in the shell. Path lookup, inode handling, block mapping, and directory operations are implemented in the kernel filesystem layer. The file layer adds descriptors, shared open-file state, pipes, and device nodes. The CBM DOS, 1581, and Ultimate interfaces fit behind that common file interface, but they do not all have identical capabilities or persistence rules.
@@ -45,7 +55,7 @@ The commands in \path{/bin} are real programs. The kernel's loader reads Breadbo
 
 The supplied programs cover ordinary file and process work: listing, copying, moving, searching, displaying, and editing files; creating directories; inspecting memory and filesystem space; mounting volumes; and managing processes. The shell also has a small set of built-ins, such as \cmd{cd}, \cmd{exit}, \cmd{kill}, and \cmd{jobs}. A built-in is handled by the shell itself; an external command is loaded as a separate program.
 
-Breadbox is also intended to be a place to make software, not merely run it. The \cmd{edit} full-screen editor, the integer BASIC interpreter, and the 6502 assembler run on the C64. A host-side C-subset compiler can translate supported C programs into assembler source for the on-machine assembler, or into bytecode for the p-code virtual machine. The compiler is a development tool on the host; the resulting programs and virtual machine execute on the C64.
+Breadbox is also intended to be a place to make software, not merely run it. The \cmd{edit} full-screen editor, the compiled BASIC and legacy integer BASIC programs, and the 6502 assembler run on the C64. A host-side C-subset compiler can translate supported C programs into assembler source for the on-machine assembler, or into bytecode for the p-code virtual machine. The compiler is a development tool on the host; the resulting programs and virtual machine execute on the C64.
 
 \section{The machine underneath}
 
@@ -57,24 +67,24 @@ Breadbox's kernel is not preemptible while it is executing a system call. In par
 
 \section{One system, several hardware tiers}
 
-The core system is intended to boot on a stock C64 with a 1541-compatible drive. An REU adds a RAM disk mounted at \path{/tmp} and can provide a block cache for the boot disk. An Ultimate machine adds access to its storage through UCI and is the recommended target for new hardware-oriented work.
+The core system is intended to boot on a STOCK C64 with a STOCK 1541. An REU adds a RAM disk mounted at \path{/tmp} and can provide a block cache for the boot disk. An Ultimate machine adds access to its storage through UCI and is the recommended target for new hardware-oriented work.
 
 These are capability tiers, not different operating systems or separate disk images. Breadbox probes for optional hardware and enables the corresponding facilities when they are available. The core does not require an REU or an Ultimate to start.
 
 The practical difference is capacity and convenience, not a different user interface. On a stock machine, the boot disk is the working storage available to the system. An REU adds volatile memory-backed storage and can reduce repeated reads from the serial disk through its block cache. Ultimate storage adds another place to keep files, reached through a hardware-specific interface. None of these changes the basic model of paths, programs, and streams introduced above. The storage chapter describes what each tier provides and the conditions under which it is available.
 
 \begin{platformnote}
-The existence of a feature in the source tree does not mean that every combination of C64, drive ROM, expansion, and firmware has been tested. The hardware notes and trial records identify which combinations have actually been exercised. In particular, do not treat a result obtained with an Ultimate, an REU, and a JiffyDOS drive as evidence for an otherwise identical stock-1541 configuration.
+The minimum configuration is a STOCK C64 and STOCK 1541. Optional features have their own requirements: an REU provides the RAM disk and boot-drive cache, a C64 Ultimate provides UCI v1, and some drive features depend on the drive ROM and kernel build. The hardware chapter states those boundaries explicitly; do not generalize a result from one configuration to another.
 \end{platformnote}
 
 \section{Names and lineage}
 
 The user-facing system name is \Breadbox. The source repository, some build products, and several on-disk names still use \Breadbin. For example, the boot file is named \path{BREADBIN}, the disk image is currently \path{build/breadbin.d64}, and the include file used by assembly programs is \path{include/breadbin.inc}. These names are historical implementation details; they do not indicate that a different operating system has been booted.
 
-Breadbox is a fork of Konstantinos Patronas's Breadbin project. The fork retains substantial upstream code and filesystem compatibility while developing its own kernel, tools, and hardware support. The name shown by the boot banner is \cmd{breadbox 0.1}; the version deliberately starts at 0.1 and does not claim to track upstream's version numbering.
+Breadbox is a fork of Konstantinos Patronas's Breadbin project. The fork retains substantial upstream code and filesystem compatibility while developing its own kernel, tools, and hardware support. The release described by this edition is Breadbox 0.2. The upstream Breadbin version number is independent of the Breadbox release number.
 
 \section{Where to go next}
 
-The rest of this manual moves from the visible interface toward the implementation. \Cref{ch:first-session} is a guided session at the prompt; it is meant to be tried, not merely read. The chapters in Part~II then take apart the everyday tools one at a time: the shell explains how a line becomes a set of processes, Files and Directories explains the namespace those programs share, Disks and Storage explains where that namespace is backed, and Processes and Jobs explains what happens while programs run.
+The rest of this manual moves from the visible interface toward the implementation. \Cref{ch:booting} explains how to prepare and start the system; \Cref{ch:first-session} is a guided session at the prompt and is meant to be tried, not merely read. The chapters in Part~II then take apart the everyday tools: the shell explains how a line becomes a set of processes, Programs and Tools introduces the installed commands, Files and Directories explains the namespace those programs share, Disks and Storage explains where that namespace is backed, and Processes and Jobs explains what happens while programs run.
 
 When you are ready to make changes rather than just use the system, the worked projects and programming chapters provide a route from a small program to the executable format and system interface. The final technical part follows the same path inward: boot, memory, kernel services, filesystem implementation, serial drives, and hardware-specific facilities. You do not need to understand those internals to use Breadbox, but the later chapters are there when you want to know how the machine is making it happen.

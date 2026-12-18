@@ -1,3 +1,64 @@
 \chapter{Errors and Troubleshooting}
 \label{app:errors}
-\todo{Build a symptom-led diagnostic reference from observed behavior and source.}
+
+Breadbox system calls report errors through errno values. At the shell, a program may print a short message and return a nonzero status; a native program receives the error number in A with carry set. The shell's \cmd{\$?} contains the exit status of the most recently completed command.
+
+\section{Errno values}
+
+The following values are defined by the 0.2 system interface:
+
+\begin{longtable}{@{}p{0.22\textwidth}p{0.12\textwidth}p{0.56\textwidth}@{}}
+\toprule
+Name & Value & Meaning \\
+\midrule
+\endhead
+\cmd{EPERM} & 1 & Operation not permitted; commonly a root-only operation attempted by another account. \\
+\cmd{ENOENT} & 2 & A path or directory entry does not exist. \\
+\cmd{ESRCH} & 3 & The requested process ID does not exist. \\
+\cmd{EIO} & 5 & Device I/O or write-back failure. \\
+\cmd{ENOEXEC} & 8 & The file is not a valid executable or module for this loader. \\
+\cmd{EBADF} & 9 & The file descriptor is invalid. \\
+\cmd{ECHILD} & 10 & There is no matching child process to wait for. \\
+\cmd{EAGAIN} & 11 & A temporary resource limit prevents the operation. \\
+\cmd{ENOMEM} & 12 & Not enough memory is available. \\
+\cmd{EBUSY} & 16 & A device, mount, file, or module is still in use. \\
+\cmd{EEXIST} & 17 & The destination entry already exists. \\
+\cmd{EXDEV} & 18 & The operation crosses a device boundary that it cannot cross. \\
+\cmd{ENODEV} & 19 & The device or required hardware interface is unavailable. \\
+\cmd{ENOTDIR} & 20 & A path component is not a directory. \\
+\cmd{EISDIR} & 21 & The operation is not valid for a directory. \\
+\cmd{EINVAL} & 22 & An argument or operation is invalid. \\
+\cmd{EMFILE} & 24 & No file descriptor is available in the process. \\
+\cmd{EFBIG} & 27 & The file would exceed the filesystem's maximum size. \\
+\cmd{ENOSPC} & 28 & The volume has no free blocks or inodes for the operation. \\
+\cmd{ESPIPE} & 29 & The operation requires a seekable file; pipes, the console, and CBM DOS files are not seekable. \\
+\cmd{EPIPE} & 32 & A process wrote to a pipe after all readers had closed it. \\
+\cmd{ENAMETOOLONG} & 36 & A path or component exceeds the supported length. \\
+\cmd{ENOTEMPTY} & 39 & A directory cannot be removed because it is not empty. \\
+\bottomrule
+\end{longtable}
+
+\section{Common symptoms}
+
+\begin{description}
+  \item[Command not found] The shell did not find an executable by that name. Check spelling and use \cmd{ls /bin} to see what is installed. The \cmd{help} summary is not exhaustive.
+  \item[No such file or directory] Check the current directory with \cmd{pwd}, then inspect each path component with \cmd{ls}. Remember that names are case-sensitive on c64fs and limited to 14 characters.
+  \item[Permission denied / operation not permitted] Check which account is active with \cmd{whoami}. Module loading and unloading require root; root can change another user's password.
+  \item[No space left] Check the target volume, not just the root filesystem. \cmd{df} reports root and \path{/tmp}; a mounted secondary disk has its own capacity. A file can also hit the 35,840-byte c64fs maximum before the disk is full.
+  \item[Too many open files] Each process has eight descriptors and the system has 24 open-file entries. Close files that are no longer needed and avoid opening one file for every pipeline stage.
+  \item[Cannot start another process] The system supports eight processes total. Use \cmd{ps} to find background jobs or programs that can be stopped. The shell's built-in \cmd{kill} works even when there is no slot for another executable.
+  \item[Device busy] A process may have an open file or current directory on the volume. Leave the mount, close files, and inspect running processes before retrying \cmd{umount}.
+  \item[Invalid executable] The loader rejected the file's CX header, relocation information, or required shared library. Rebuild the program for the running Breadbox version and keep its imported library at the expected path.
+  \item[Seek not supported] \cmd{SYS\_LSEEK} is not supported on a pipe, the console, or a CBM DOS file. Use a c64fs file when random access is required.
+  \item[80-column module returns ENODEV] The module's fixed bitmap pages are already occupied. Configure \path{/etc/con80} and reboot so \path{/bin/init} loads it before the shell.
+\end{description}
+
+\section{Disk I/O errors}
+
+An I/O error can occur while a program reads a block or while the write-back cache later flushes a changed block. Close a written file to flush its changes immediately, and run \cmd{sync} before powering off after recent writes. A failed close or sync must be treated as a failed write, not as a cosmetic warning.
+
+There is a known 0.2 limitation when formatting or writing a disk on a real 1541 fitted with a JiffyDOS ROM: the operation can return \cmd{EIO}. Reads were not seen to fail. A retry may succeed, but inspect the resulting copy before relying on it. The C64 Ultimate's emulated 1541 is not affected by this reported issue; use the emulated drive for formatting and writing on an Ultimate.
+
+\section{Old disk images}
+
+Breadbox 0.2 uses c64fs format 2 and does not mount format-1 disks from 0.1. Do not format an old disk as a way to upgrade it. Use \cmd{tools/mkimage.py upgrade} to create a new image, supplying the 0.2 boot program with \cmd{--boot}. Keep the original until the converted image has been inspected. See \Cref{ch:storage,ch:filesystem-internals}.

@@ -1,3 +1,58 @@
-\chapter{From Reset to Shell}
+\chapter{From Reset to the Shell}
 \label{ch:boot}
-\todo{Trace reset, boot sector/program, kernel initialization, hardware detection, mounts, login, and shell startup.}
+
+\index{boot device}
+\index{KERNAL}
+\index{BREADBIN}
+
+Breadbox starts from a Commodore disk bootstrap, but it does not remain a program running on top of the Commodore operating environment. The bootstrap loads the kernel; the kernel then takes responsibility for the machine's interrupt path, console, keyboard, process scheduler, filesystem, and serial-disk I/O.
+
+\section{The disk boot file}
+
+A normal 1541 boot disk contains a CBM DOS directory entry named \cmd{BREADBIN}. The C64's KERNAL loads that program with the ordinary disk command:
+
+\begin{lstlisting}
+LOAD"*",8,1
+RUN
+\end{lstlisting}
+
+The device number is the bootstrap's selected device, usually 8. The boot loader does not require the drive to be device 8; the device from which it loads the kernel becomes the kernel's boot device. The loaded disk is the root filesystem at \path{/}.
+
+The PRG begins with a small BASIC SYS stub at \cmd{\$0801}. The stub is a temporary bootstrap, not the long-lived kernel location. It disables interrupts while it copies the kernel sections to their runtime addresses, writes the hardware vectors, changes the memory configuration, and jumps into the kernel's initialisation code.
+
+\section{Taking over the machine}
+
+The kernel copies its main code into RAM beginning at \cmd{\$A300}, its system-call jump table to \cmd{\$CF00}, and additional code and data into RAM beneath the KERNAL ROM at \cmd{\$E000}. It then selects the C64 memory configuration in which BASIC and KERNAL ROM are out of the way and I/O registers remain visible.
+
+From that point onward, Breadbox does not call the KERNAL ROM for its normal keyboard, screen, timer, or disk services. It installs its own IRQ entry and services. The NMI vector is also set to a small handler owned by the kernel. The kernel's serial driver communicates with the disk drive directly through the IEC lines.
+
+This is why a Breadbox command prompt is not a BASIC program that happens to offer Unix-like commands. The BASIC SYS line is only the door through which the kernel enters the machine.
+
+\section{Kernel initialisation}
+
+The initialisation sequence establishes the facilities that later processes use:
+
+\begin{enumerate}
+  \item Clear the kernel's resident tables and initialise the keyboard and console.
+  \item Initialise the page allocator and process table.
+  \item Initialise file descriptors and mounted-filesystem state.
+  \item Enable interrupts and probe the REU, then initialise block devices and caches.
+  \item Mount the boot disk as the root filesystem at \path{/}.
+  \item Start \path{/bin/init} as the first process and enter the scheduler.
+\end{enumerate}
+
+If the root filesystem cannot be mounted or the initial process cannot be started, the kernel reports the failure rather than presenting a shell with an unusable root.
+
+\section{The first process}
+
+The first process is \path{/bin/init}. It applies the saved screen theme, checks for \path{/etc/con80}, and loads the 80-column console module before starting a shell if that setting is present. It displays \path{/etc/motd}. If \path{/etc/passwd} exists, it starts \cmd{login}; otherwise it starts the shell directly. It also reaps orphaned child processes so that exited processes do not occupy slots indefinitely.
+
+The boot path is intentionally small. It does not require a login service, a network, an REU, or an Ultimate. Optional features are activated only when their hardware and configuration are present.
+
+\section{Boot device and root}
+
+The root filesystem is the disk selected by the DOS bootstrap. In most C64 setups that is device 8, but a development or test system may boot from another device. Kernel device zero means “the current boot drive,” not “device 8 in every possible configuration.” This distinction matters when formatting or exchanging disks: do not remove or overwrite the disk that currently supplies \path{/}.
+
+\section{Where to go next}
+
+The user-facing boot procedure is in \Cref{ch:booting}. The memory layout that makes this takeover possible is in \Cref{ch:memory}; the scheduler and system calls are described in \Cref{ch:kernel,ch:system-interface}.

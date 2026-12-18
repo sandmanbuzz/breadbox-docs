@@ -1,3 +1,80 @@
-\chapter{IEC Bus and Disk Drives}
+\chapter{The IEC Bus and Disk Drives}
 \label{ch:iec}
-\todo{Document device commands, serial protocols, JiffyDOS, fast block transfer, timeouts, error handling, and drive compatibility.}
+
+\index{IEC bus}
+\index{JiffyDOS}
+\index{fast 1541 module}
+\index{1581}
+\index{1571}
+\index{UCI}
+
+Breadbox uses the Commodore serial IEC bus to communicate with disk drives. The C64 is the bus host; a 1541-compatible drive is a separate computer with its own processor, DOS, buffers, and serial interface. Breadbox talks to that drive through the bus rather than calling the KERNAL's disk routines after boot.
+
+\section{Devices and roles}
+
+The usual device assignments are:
+
+\begin{tabularx}{\textwidth}{@{}p{0.32\textwidth}X@{}}
+\toprule
+Drive number & Role in the standard setup \\
+\midrule
+8 & Conventional boot drive; the DOS bootstrap can select another supported device. \\
+9 & First secondary drive, unless selected as the boot device. \\
+10 & Second secondary drive, unless selected as the boot device. \\
+11 & Third secondary drive, unless selected as the boot device. \\
+\bottomrule
+\end{tabularx}
+
+The kernel uses an internal device number for the current boot drive and separate entries for the REU and secondary drives. The boot device is selected by the DOS bootstrap; device 8 is the normal convention, not a fixed rule. The boot filesystem is mounted at \path{/} regardless of which supported device supplied it.
+
+\section{Block commands and DOS files}
+
+For native c64fs access, the kernel transfers 256-byte blocks. The 1541's DOS command channel accepts sector commands: \cmd{U1} reads a block and the write path uses \cmd{U2} with a drive buffer. The kernel maintains a small pool of buffers and a filesystem buffer cache so that metadata and data blocks do not require a separate drive operation for every byte.
+
+For an ordinary CBM DOS disk, Breadbox uses the drive's own DOS for directory-changing operations. This keeps the BAM and directory consistent with other C64 software. The filesystem differences are described in \Cref{ch:storage,ch:filesystem-internals}.
+
+\section{JiffyDOS protocol support}
+
+If the connected drive has a JiffyDOS drive ROM, Breadbox 0.2 can use the JiffyDOS byte-transfer protocol automatically. This is a protocol choice for ordinary disk transfers; it is separate from the optional \cmd{fast} module.
+
+The fast module requires a kernel built with \cmd{JIFFY=1}. On such a build, \cmd{mod load /lib/km/fast} enables a drive-side block-transfer path for c64fs on a 1541. It does not accelerate CBM DOS volumes and it is not a general-purpose replacement for the filesystem or device layers.
+
+Recorded 0.2 measurements vary by drive and configuration. On a physical 1541, the fast module was faster than the standard protocol for both reads and writes in the recorded test. On a C64 Ultimate's emulated 1541 with a JiffyDOS drive ROM, reads were 18--25 percent faster while writes were about 5 percent slower than plain JiffyDOS. With a stock 1541 ROM, emulation measurements showed about 1.4--1.7 times the standard-protocol speed. These results are observations for those configurations, not a guarantee for every drive or disk.
+
+\begin{caution}[Known physical JiffyDOS write limitation]
+Formatting or writing a disk on a real 1541 fitted with the JiffyDOS ROM can fail with an I/O error. Reads were not seen to fail. A retry may succeed, but inspect the resulting copy afterwards. A drive emulated by a C64 Ultimate is not affected by this reported issue; on an Ultimate, format and write using its emulated drive instead.
+\end{caution}
+
+\section{1581 data disks}
+
+The \cmd{d81} module adds the block mapping required for a 1581. Load \path{/lib/km/d81} before formatting or mounting a c64fs disk in a 1581 attached as device 9, 10, or 11:
+
+\begin{lstlisting}
+mod load /lib/km/d81
+mount 9 /mnt
+\end{lstlisting}
+
+The 1581 volume contains 3,200 blocks and can hold a c64fs data filesystem. It is not a boot device in 0.2. The module does not make an ordinary CBM DOS 1581 disk mountable as c64fs. A 1571 drive has been tested only in emulation; do not infer physical 1571 support from those tests.
+
+\section{The Ultimate and UCI}
+
+The C64 Ultimate can expose its host file tree through the Command Interface. Breadbox 0.2's UCI v1 module makes that file storage available at a mount point such as \path{/u}:
+
+\begin{lstlisting}
+mount uci /u
+ls /u
+\end{lstlisting}
+
+This is a filesystem interface to the Ultimate's files. It is not a network stack and does not provide network mounts or general networking commands. UCI is loaded when mounted and released when unmounted. UCI v1 also has name, size, and transfer-reporting limits; see \Cref{ch:storage}.
+
+\section{Single-drive systems}
+
+A single-drive setup can temporarily free the boot drive when an REU of at least 256 KB is present. The \cmd{eject} command warms the REU block cache with every used boot-disk block, then lets the physical disk be removed. The root filesystem is served from the REU while the drive is used for another disk. Writes to the root filesystem wait until the boot disk is returned and \cmd{reattach} completes.
+
+Follow the full procedure in \Cref{ch:storage}. The cache's media check is not a guarantee that two disks are uniquely distinguishable. Never remove a mounted disk by hand or rely on a disk label/build identifier to make an unsafe swap safe.
+
+\section{The bus is a shared resource}
+
+The IEC driver is not re-entrant. A disk transfer occupies the bus and can hold the kernel in a critical section; another process cannot begin a second IEC operation at the same time. A disk command can therefore pause the rest of the system even though user processes are scheduled concurrently in ordinary operation.
+
+The drive has its own processor and buffer memory. Loading a drive-side block routine is not the same as loading a C64 kernel module: the kernel module manages the transfer, while the drive code runs inside the 1541's DOS environment. The optional fast path leaves ordinary DOS functions available between block jobs.

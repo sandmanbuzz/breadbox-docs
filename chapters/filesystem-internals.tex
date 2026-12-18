@@ -1,3 +1,97 @@
-\chapter{Inside c64fs}
+\chapter{Inside the Filesystem}
 \label{ch:filesystem-internals}
-\todo{Provide on-disk structures, block layout, superblock, bitmap, inode and directory formats, worked hex examples, and recovery limits.}
+
+\index{c64fs}
+\index{CBM DOS}
+\index{inode}
+\index{write-back cache}
+\index{disk format!format 2}
+
+Breadbox exposes a common path and file-descriptor interface over several storage backends. The on-disk c64fs format is the native filesystem; CBM DOS remains available for exchanging files with other C64 software; the REU is formatted as a volatile c64fs volume; and a C64 Ultimate can expose its host file tree through UCI v1.
+
+\section{c64fs format 2}
+
+Breadbox 0.2 uses c64fs format 2. The superblock contains the magic \cmd{C64F2} and version 2. The filesystem uses 256-byte blocks and 64-byte inodes. A 1541 disk has 683 blocks; the 1581 layout has 3,200 blocks.
+
+On a 1541, the native filesystem leaves the CBM DOS directory and BAM on track 18. The principal metadata blocks are:
+
+\begin{tabularx}{\textwidth}{@{}p{0.32\textwidth}X@{}}
+\toprule
+Block range & Contents \\
+\midrule
+357--375 & Track 18: CBM DOS directory and BAM. \\
+376 & c64fs superblock. \\
+377 & Block allocation bitmap. \\
+378--409 & Inode table: 32 blocks, 128 inodes. \\
+Other blocks & File and directory data. \\
+\bottomrule
+\end{tabularx}
+
+The boot disk's CBM DOS directory contains the boot program. The BAM marks the disk's blocks as used from the DOS point of view, so a normal C64 DOS program does not overwrite the native filesystem's data.
+
+\section{Superblock and bitmap}
+
+The superblock describes the format version, number of blocks, inode count, bitmap start, inode-table start, inode-table length, and root inode. A four-byte build identifier is stored at offset 252. The REU block cache uses that identifier to decide whether cached boot-disk blocks belong to the current image.
+
+The bitmap has one bit per block. A set bit means the block is allocated. The 1541 needs one bitmap block; a 1581 needs two. Block zero is reserved because an inode uses a zero block number to mean that no block is present.
+
+\section{Inodes and directories}
+
+An inode is 64 bytes. Inode zero is reserved; inode one is the root directory. The inode records the file type, link count, 24-bit size, device number, twelve direct block pointers, and one indirect-block pointer. The indirect block holds 128 more block numbers. The largest file therefore uses 140 blocks, or 35,840 bytes.
+
+A directory is a file containing 16-byte entries. Each entry has a one-byte inode number and a 15-byte name field. Names are ASCII, case-sensitive, and limited to 14 characters. Each directory begins with \cmd{.} for itself and \cmd{..} for its parent. A zero inode number marks an unused entry.
+
+The format reserves fields for timestamps, but Breadbox 0.2 does not maintain them. Tools should not interpret an all-zero timestamp as proof that a file was created at the Unix epoch; it means that the current kernel does not write those fields.
+
+\section{The 1581 layout}
+
+The \cmd{d81} module provides the block mapping needed to use a 1581 as a c64fs data disk. The 1581 contains 3,200 256-byte blocks. Its metadata begins one block later than the 1541 layout: the bitmap occupies blocks 377--378 and the inode table begins at 379. Track 40 retains the 1581's DOS header, BAM, and directory.
+
+A 1581 volume is not a boot volume in 0.2. Load \path{/lib/km/d81} before formatting or mounting a c64fs disk in a 1581 attached as device 9, 10, or 11. Ordinary CBM DOS 1581 disks are not converted into a general-purpose filesystem by this module.
+
+\section{CBM DOS as an exchange filesystem}
+
+The CBM DOS backend deliberately uses the drive's own DOS for operations that change the directory or allocation map. Reads follow the directory and file-sector chains. New files are sequential files; writing to an existing name replaces it. Only one file per drive can be open for writing at a time.
+
+CBM DOS has no directories, so \cmd{mkdir} and \cmd{rmdir} are not supported there. Breadbox cannot execute programs directly from a CBM DOS volume. Long names are truncated to the 14-character display limit and the reported size in a long listing is an estimate based on allocated blocks, not the exact byte count.
+
+\section{The REU volume}
+
+When an REU is present, the kernel formats it as c64fs at boot and mounts it at \path{/tmp}. Its superblock is block zero, the bitmap is block one, and its inode table occupies blocks two through 33. It uses the same basic format as the disk filesystem, but the blocks are REU banks and pages rather than disk sectors.
+
+The RAM disk is volatile. It is empty after a reboot. The upper three REU banks are reserved for the separate boot-drive block cache; up to eight banks below that boundary can back \path{/tmp}. This is why a 256 KB REU provides a 64 KB RAM disk and a cache rather than a 256 KB RAM disk.
+
+\section{Write-back and durability}
+
+The 0.2 block layer has six 256-byte filesystem buffers. A changed buffer is marked dirty and written to its device later. Dirty data is written when a buffer is evicted, when the scheduler finds the system idle, when a written file is closed, when \cmd{sync} is called, when a filesystem is unmounted or ejected, when a process exits, or when the dirty-data age reaches about 8.5 seconds.
+
+Closing a written file flushes its changed blocks immediately. Other filesystem changes may remain dirty for up to about 8.5 seconds. Run \cmd{sync} before switching off the computer after recent writes. A failed write-back is reported as an I/O error by the operation that next flushes the cache; a successful return from an earlier buffered write does not mean every changed sector has already reached the disk.
+
+The buffer cache writes file data before the metadata that points to it. This reduces the chance that an inode will claim bytes whose data block was never written, but it is not a journaling filesystem and it cannot make power loss harmless. A sudden power-off can still lose recent changes or leave an inconsistent filesystem. Keep backups of important disks.
+
+The REU boot-drive cache is different: it is write-through and mirrors boot-drive blocks in REU memory. It is keyed by the c64fs build identifier. If the identifier does not match, the cached copy is discarded. The \cmd{cache} command controls this REU cache; it does not turn the filesystem's write-back buffer cache on or off.
+
+\section{The 0.1 to 0.2 format break}
+
+Breadbox 0.2 does not mount c64fs format 1. A 0.1 disk in a secondary drive may be mistaken for a CBM DOS disk because its BAM marks the disk as fully allocated; on the boot drive or REU, the old superblock is not accepted. Do not assume that an old disk is empty or that formatting it is a safe upgrade.
+
+The host-side image tool can convert a D64 or D81 image:
+
+\begin{lstlisting}
+python3 tools/mkimage.py upgrade old.d64 new.d64 --boot build/breadbin.prg
+\end{lstlisting}
+
+The command writes a new image, leaving the original available for recovery. The \cmd{--boot} option replaces the old format-1 boot program with the format-2 kernel built for the new disk. Without it, the old boot file is copied and the resulting image will not boot the 0.2 filesystem. Inspect the converted image before using it as the only copy of your data.
+
+\section{Host-side image tools}
+
+\path{tools/mkimage.py} can build, inspect, and upgrade images. A folder can be used as the root tree for a new image; \cmd{ls} and \cmd{cat} inspect files inside an image; \cmd{d81} builds a 1581 data image. The image tool can read older format-1 images for conversion even though the 0.2 kernel cannot mount them.
+
+\begin{lstlisting}
+python3 tools/mkimage.py build data.d64 --boot build/breadbin.prg --root myfolder
+python3 tools/mkimage.py ls build/breadbin.d64 /home
+python3 tools/mkimage.py cat build/breadbin.d64 /home/readme
+python3 tools/mkimage.py d81 data.d81 --root myfolder
+\end{lstlisting}
+
+For ordinary CBM DOS images, use a tool such as VICE's \cmd{c1541}. The command-line details are in the host tool's help and the product build documentation.

@@ -1,3 +1,130 @@
 \chapter{Worked Projects}
 \label{ch:projects}
-\todo{Add end-to-end projects: write and assemble a utility, build a text-processing pipeline, exchange files with CBM DOS media, and use REU/UCI storage.}
+
+This chapter puts the shell, files, storage, and programming tools together in tasks that produce something useful. Each project is small enough to follow at the prompt, but each also shows a pattern that can be reused.
+
+\section{Make a text report}
+
+The first project uses the filter convention: read from one stream, write to another, and let the shell connect the stages.
+
+\begin{lstlisting}
+cat /etc/help | grep disks | sort | uniq > /home/disk-commands
+wc /home/disk-commands
+cat /home/disk-commands
+\end{lstlisting}
+
+The pipeline selects lines mentioning disks, sorts them, removes adjacent duplicates, and redirects the result to a file. The final two commands inspect the file and count its lines, words, and bytes. Because the shell's \path{>} operator opens the destination for replacement, running the pipeline again replaces the previous report.
+
+To preserve an earlier report, choose a new destination or use \path{>>} to append. Appending is not the same as deduplication: if you append the same report twice, the file contains both copies.
+
+\section{Write and run a BASIC program}
+
+The compiled BASIC is a convenient way to write a small program entirely on the C64. Start the editor and create a numbered source file:
+
+\begin{lstlisting}
+edit /home/hello.bas
+\end{lstlisting}
+
+Enter a short program such as:
+
+\begin{lstlisting}
+10 FOR I=1 TO 3
+20 PRINT "HELLO ";I
+30 NEXT I
+40 PRINT "DONE"
+\end{lstlisting}
+
+Save the file with CTRL-O or F1, then quit with CTRL-X or F7. Run it through \cmd{bas}:
+
+\begin{lstlisting}
+bas < /home/hello.bas
+\end{lstlisting}
+
+The input redirection makes the program non-interactive: its source is read from the file instead of the keyboard. To compile a runnable file, append the unnumbered immediate command \cmd{BUILD} to the source, then redirect the compiler output:
+
+\begin{lstlisting}
+echo BUILD >> /home/hello.bas
+bas < /home/hello.bas > /home/hello.bx
+brun /home/hello.bx
+\end{lstlisting}
+
+\cmd{BUILD} is an immediate compiler command, not a numbered BASIC statement. Once it is in the file, feeding that file to \cmd{bas} builds the program instead of running it; keep a source copy without the final command if you want to run it interactively again.
+
+The \path{.bx} file contains compiled code, not a second copy of the BASIC source. Keep the \path{.bas} source if you want to edit the program later. If the compiled file was made by an earlier version of the BASIC runtime, rebuild it after updating the system.
+
+\begin{caution}
+A \path{.bx} file is executable code. Do not treat it as an ordinary data file or run a compiled file from an untrusted source. The runner checks the file header and memory requirements, but it is not a security sandbox for arbitrary machine code.
+\end{caution}
+
+\section{Assemble a small native program}
+
+The on-machine assembler turns a source file into a relocatable command. The following program writes a message to standard output and exits successfully:
+
+\begin{lstlisting}
+        lda #<message
+        sta r0
+        lda #>message
+        sta r0+1
+        lda #<message_end-message
+        sta r1
+        lda #>message_end-message
+        sta r1+1
+        lda #1
+        jsr SYS_WRITE
+        bcs failed
+        lda #0
+        jmp SYS_EXIT
+failed: lda #1
+        jmp SYS_EXIT
+message: .byte "Hello from Breadbox", 13
+message_end:
+\end{lstlisting}
+
+Save it as \path{/home/hello.s}, then assemble and run it:
+
+\begin{lstlisting}
+as /home/hello.s /home/hello
+/home/hello
+\end{lstlisting}
+
+The example uses the standard Breadbox system-call names and argument bytes defined by the assembler. The write call takes the file descriptor in A, the buffer address in \cmd{r0}, and its length in \cmd{r1}; descriptor 1 is standard output. The assembler's language and the system-call convention are explained in \Cref{ch:assembly,ch:system-interface}.
+
+\section{Build a native program on the host}
+
+For a larger native program, the host-side C-subset compiler can generate assembly source for the on-machine assembler. A minimal example is:
+
+\begin{lstlisting}
+int main() {
+    puts("Hello from C");
+    return 0;
+}
+\end{lstlisting}
+
+Save the source as \path{hello.c}. On the host computer, run:
+
+\begin{lstlisting}
+python3 tools/cc.py hello.c > hello.s
+\end{lstlisting}
+
+Copy \path{hello.s} to the Breadbox disk, then use \cmd{as} to create the executable. This native backend is deliberately small; its local and parameter storage is static and it does not support recursion. It is a useful route for small programs, not a general C compiler.
+
+The alternative p-code backend is used for programs that need recursion or the broader language subset. It is a host build-and-link workflow using \path{tools/cc.py --pcode}, the assembler toolchain, \path{tools/pvmlink.py}, and the shared \path{/lib/pvm} library. It is described in \Cref{ch:programming}.
+
+\section{Exchange files with an ordinary C64 disk}
+
+Breadbox can mount a normal CBM DOS disk in a secondary drive. Use it as an exchange volume when another C64 program needs to read the files:
+
+\begin{lstlisting}
+mount 9 /mnt
+cp /home/hello.bas /mnt
+ls /mnt
+umount /mnt
+\end{lstlisting}
+
+A CBM DOS disk appears as a flat directory. Breadbox writes through the drive's DOS so the directory and allocation map remain meaningful to other C64 software. Files written this way are sequential files; directories and executable loading are not available on this filesystem.
+
+When only one drive is available, the REU-backed \cmd{eject} and \cmd{reattach} workflow can temporarily free the boot drive. It is covered in \Cref{ch:storage}; follow the unmount and reattach sequence exactly.
+
+\section{Keep the layers separate}
+
+These projects illustrate a useful diagnostic habit. The shell parses operators and starts programs. The program reads arguments and streams. The kernel supplies processes, files, and devices. The mounted filesystem determines which operations are available on the volume. When a task fails, identify which layer owns the behaviour before changing the command line or the disk.

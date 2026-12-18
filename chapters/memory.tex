@@ -1,3 +1,76 @@
-\chapter{Memory Map and Resource Budget}
+\chapter{Memory on the C64}
 \label{ch:memory}
-\todo{Provide verified memory maps for supported configurations, allocation rules, reserved regions, and practical constraints.}
+
+\index{memory!user pool}
+\index{REU}
+\index{80-column console}
+\index{process context}
+
+Breadbox runs in the C64's 64 KB address space. It does not have a memory-management unit, and it cannot give every process a private 64 KB address space. Instead, the kernel divides the available RAM into a resident kernel area and a shared pool of 256-byte pages. Programs and modules receive pages from that pool.
+
+\section{The kernel's address map}
+
+The principal regions in the 0.2 kernel build are:
+
+\begin{tabularx}{\textwidth}{@{}p{0.32\textwidth}X@{}}
+\toprule
+Address range & Use \\
+\midrule
+\cmd{\$0000--\$07FF} & Zero page, processor stack, screen memory, and low-memory system state. \\
+\cmd{\$0800--\$A2FF} & User pool: program images, process data, and module allocations. \\
+\cmd{\$A300--\$CEFF} & Resident kernel code and data. \\
+\cmd{\$CF00--\$CFFF} & Fixed system-call jump table. \\
+\cmd{\$D000--\$DFFF} & C64 I/O address space; the RAM underneath is used for saved process contexts. \\
+\cmd{\$E000--\$FFF9} & Kernel data and code in RAM underneath the KERNAL ROM. \\
+\cmd{\$FFFA--\$FFFF} & Hardware interrupt vectors. \\
+\bottomrule
+\end{tabularx}
+
+The kernel maps RAM underneath the BASIC and KERNAL ROMs after the bootstrap has copied the resident sections into place. I/O remains visible at \cmd{\$D000--\$DFFF}. This is why the kernel can use the RAM beneath the KERNAL ROM without losing access to the VIC, CIA, SID, and REU registers.
+
+\section{The user pool}
+
+The standard pool begins at page \cmd{\$08} and ends immediately before the kernel's \cmd{\$A300} region. It contains 155 pages, or 39,680 bytes. A page is 256 bytes. The allocator tracks each page as free or in use.
+
+Ordinary programs are allocated from the low end of the pool. The executable loader reserves enough contiguous pages for the image and its BSS. Kernel modules are allocated from the high end, so they can coexist with program allocations when enough free pages remain. When a process exits, its pages are returned to the pool; unloading a module returns the pages it owns.
+
+The pool is shared. A large program, several background jobs, or a memory-heavy module all reduce the room available to the others. The \cmd{free} command reports the current memory state; it is more useful than assuming a fixed amount of free memory from the machine model alone.
+
+\section{Zero page and process contexts}
+
+The 6502 has only a small zero page, and Breadbox uses part of it for kernel pointers and system-call arguments. The words \cmd{r0}, \cmd{r1}, and \cmd{r2} are saved per process and form part of the assembly system-call convention. Program entry also receives \cmd{argv} and \cmd{argc} in the reserved argument area.
+
+Each process has a saved context page in RAM beneath the I/O region. The kernel banks that RAM into view only when saving or restoring a process. This gives each process its own saved zero-page state and stack while leaving the C64's hardware I/O addresses available during normal execution.
+
+\section{The 80-column console's memory}
+
+The optional \cmd{con80} module uses a software-rendered bitmap display. It claims a fixed 32-page region at \cmd{\$2000--\$3FFF}, in addition to the pages that hold the module's code and font. That fixed region overlaps ordinary user-pool pages. If a running program has already been allocated there, the module cannot claim it.
+
+This is the reason the 80-column console is configured before the shell starts. \path{/bin/init} loads the module at boot when \path{/etc/con80} is present, before the shell's program image can occupy those pages. Loading the module later may fail with \cmd{ENODEV} or a memory-allocation error even though the module file exists.
+
+\section{REU memory}
+
+A RAM Expansion Unit adds memory outside the C64's 64 KB address space. Breadbox uses it for two separate purposes:
+
+\begin{itemize}
+  \item a volatile c64fs RAM disk mounted at \path{/tmp};
+  \item an optional block cache for the current boot drive.
+\end{itemize}
+
+The block cache reserves the top three 64 KB banks of the REU. The remaining banks, up to eight, back \path{/tmp}. With a 256 KB REU, three banks hold the boot-drive cache and one bank gives \path{/tmp} 64 KB. With fewer than four banks, there is no boot-drive cache. The RAM disk can grow to 512 KB when enough REU memory is installed.
+
+The REU is not part of the C64's ordinary address space. The kernel transfers blocks between C64 memory and the REU through its registers. Files in \path{/tmp} are volatile and are recreated at boot; the REU block cache is a separate facility and can be disabled or inspected with \cmd{cache}.
+
+\section{Memory limits in practice}
+
+The 6502 address space and shared pool impose practical limits:
+
+\begin{itemize}
+  \item a process must fit in a contiguous allocation, including its code, data, and BSS;
+  \item multiple processes divide the same pool;
+  \item modules reserve memory that is no longer available to programs;
+  \item a BASIC program shares its arena between source text, compiled p-code, arrays, variables, and strings;
+  \item the 80-column console claims a fixed region that must be free when it loads.
+\end{itemize}
+
+When a program fails to start or a module fails to load, inspect \cmd{free} and \cmd{ps} before assuming the file is invalid. A memory failure can be a consequence of another running program or an optional module.

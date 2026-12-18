@@ -1,129 +1,76 @@
 # Source traceability ledger
 
-This file is an editorial working aid for the manual. It records where claims are grounded in the product repository; it is not a user-facing bibliography and does not replace implementation or hardware testing.
+This is the editorial evidence map for the Breadbox 0.2 manual. It records the implementation, tests, release notes, and owner-confirmed product decisions behind user-facing claims. It is not a substitute for testing on every supported hardware combination.
 
-**Product source of truth:** `sandmanbuzz/breadbin`, branch `main`.  
-**Product revision consulted for the latest Files and Directories pass:** `bb0844354bca8ab0401c0faf40918bc3115bfcc2` (2026-11-23, `test: keep p-code compile refusals active without py65`). Earlier chapter entries may refer to the prior revision; refresh them before publication.  
-**Manual branch:** `c/book-foundation`.
+**Product baseline:** local `sandmanbuzz/breadbin` tag `v0.2`, peeled commit `ac162b47d0fc819907cce5f4ed8ba3138a3b707b` (2026-12-17). The annotated tag object is `2a8b18d24d24b0d54a54d3a8ed725336564abb1b`. The manual deliberately describes this release tag, not later development on local `main`.
 
-## Evidence levels
+**Manual branch:** local `sandmanbuzz/breadbox-docs`, branch `c/book-foundation`. GitHub `origin` is a public-facing mirror, not the source of record. No push or PR is part of this drafting pass.
 
-- **Interface:** behavior intentionally exposed to users/programs.
-- **Implementation:** established by the current source; may change with implementation.
-- **Observed:** exercised on a named emulator or hardware setup in a test record.
-- **Experimental / planned:** not to be described as generally available.
+**Working-tree note:** at inspection, product `main` contained unrelated pre-existing edits in `tools/hw/README.md` and `tools/hw/nibcopy.py`; they were not touched. All product claims below were checked against the immutable `v0.2` tag unless marked owner-confirmed.
 
-A source file is evidence of implementation, not by itself evidence of correct behavior on every target. Use the product tests and hardware trial records for claims about observed behavior.
+## Evidence rules
 
-## Chapter: Meet Breadbox
+- **Interface:** behavior deliberately exposed to a user or program.
+- **Implementation:** behavior visible in the tagged source. A source comment can be stale; compare it with executable code and the release decision.
+- **Tested:** covered by a named test in the tagged tree.
+- **Observed:** documented in the 0.2 release notes or a named hardware/emulator result. State the configuration and do not generalize it.
+- **Owner-confirmed:** an explicit product decision from the owner that resolves a conflict in stale source comments or old design notes.
+- **Not included:** planned or experimental work intentionally excluded from this edition.
 
-| Manual claim | Product-repository evidence | Basis / qualification |
+The v0.2 annotated tag says the VICE suite passed 184/184 across stock and JiffyDOS ROM configurations. Its annotation says 1049 host tests passed, while the peeled commit subject records 1047/1049 with two `test_land` failures caused by locked signing and asks for a rerun after unlock. This manual makes no claim that the host suite was fully green; the discrepancy is retained here for release-evidence follow-up.
+
+**Documentation build (2026-12-18):** `make clean && make pdf` completed successfully from this working tree. The resulting `build/book.pdf` is a 119-page A4 PDF (452,340 bytes) with table of contents, glossary, index, and bibliography. The final log contains no unresolved references/citations or empty bibliography. Six 13.14 pt overfull-box warnings remain at table/list boundaries; visual inspection is pending. Eleven test paths cited in this ledger were checked for existence at the immutable `v0.2` tag; all eleven are present.
+
+## Editorial decisions for this edition
+
+| Decision | Evidence and treatment |
+|---|---|
+| Describe Breadbox 0.2, not a moving development branch | Pinned to `v0.2` at `ac162b47d0fc819907cce5f4ed8ba3138a3b707b`. The release notes identify the new c64fs format, eight-process limit, write-back cache, compiled BASIC, 80-column console, 1581 support, fast 1541 module, single-drive eject workflow, and known JiffyDOS write limitation. |
+| UCI v1 is current and user-facing | **Owner-confirmed.** Document as an available C64 Ultimate file-storage mount, with maturity caveat and no networking claim. `src/mod/uci.s` and `docs/design/next/uci-v1.md` still contain development-only/old-status language; that language is stale and does not override the owner's release decision. Implementation and `tools/test_uci_sim.py` / `tools/test_ultimate.py` support the described filesystem operations. User-facing limits include 24-bit file positions (16 MiB), directory-list truncation after 14 characters with a `~` marker, and two transfer-reporting faults: full-disk writes can report success despite a short transfer, while read errors can appear as EOF; these are stated in the storage chapter. |
+| UCI v2 is not part of the contract | **Not included.** It is planned but not yet designed; no networking or other v2 capability is promised. |
+| fast v2 is not part of the contract | **Not included.** The manual documents only the 0.2 `fast` module and its actual requirements/measurements. The planned fast v2 is a later substantial storage revision. |
+| BASICv3 is not part of the contract | **Not included.** The manual documents 0.2's compiled `bas` dialect and the retained legacy `basic` interpreter. |
+| PAL/NTSC feature differences are not invented | **Not included.** The manual notes no unimplemented PAL/NTSC behavior or compatibility matrix. |
+| The root/boot device is not fixed at drive 8 | **Owner-confirmed.** The DOS bootstrap's current device becomes the boot device and is mounted at `/`; 8 is the usual convention, not a kernel invariant. Development/test setups may boot from 9. Old comments in eject/reattach sources use drive 8 as an example and are not the product contract. |
+| Formatting protects the current boot device | The command accepts secondary drive numbers 9–11; the kernel's raw disk-I/O path refuses the currently mounted boot device and any mounted drive. The manual describes the dynamic current boot device, not a hard-coded drive-8 rule. |
+| Media-swap checks do not guarantee disk identity | **Owner-confirmed.** The reattach label/build checks are not guaranteed unique. The primary safety rule is to unmount the temporary volume before physical removal; a mounted volume can direct later writes to the replacement disk. |
+
+## Chapter evidence map
+
+| Manual section | Product evidence | Basis and qualification |
 |---|---|---|
-| Shell is a program; external commands are separate programs | `src/bin/sh.s`, `src/bin/*.s`, `src/kernel/exec.s` | Implementation. Shell comments document command syntax and built-ins; loader handles CX images. |
-| Pipes connect process streams; readers/writers block | `src/kernel/file.s`, `src/kernel/proc.s`, `tests/test_system.py` (pipe tests), `docs/testing.md` | Implementation plus system-test coverage. |
-| Background jobs and process scheduling | `src/bin/sh.s`, `src/kernel/proc.s`, `src/kernel/k.inc` | Implementation. `MAXPROC=8`, `SLICE=3`; timer IRQ and scheduler are in `proc.s`. The eight slots are shared by all processes, not reserved for background jobs. |
-| RUN/STOP signals the foreground process; `kill` signals by PID | `src/kernel/proc.s`, `src/bin/sh.s`, `src/bin/kill.s`, `tests/test_system.py` | Implementation and test coverage; RUN/STOP path is handled in the IRQ code. |
-| c64fs has inodes, directories, block bitmap, format version 2 | `src/kernel/fs.s`, `src/kernel/k.inc`, `docs/filesystem.md` | Implementation. The on-disk magic is `C64F2`; version constant is 2. |
-| Boot disk is hybrid: CBM DOS boot directory plus c64fs sectors | `README.md`, `tools/mkimage.py`, `src/kernel/fs.s`, `src/kernel/blk.s` | Product description and image/driver implementation. |
-| Paths abstract over mounted storage, while volume capabilities remain distinct | `src/kernel/fs.s`, `src/kernel/file.s`, `src/kernel/blk.s`, `src/mod/cbm.s`, `src/mod/d81.s`, `src/mod/uci.s` | Implementation. Mount points attach devices to the path namespace; CBM DOS remains a flat directory and is not executable storage. |
-| Ordinary CBM DOS disks, c64fs on 1581 media, and Ultimate storage use distinct backends/modules | `src/kernel/fs.s`, `src/kernel/file.s`, `src/mod/cbm.s`, `src/mod/d81.s`, `src/mod/uci.s`, `docs/design/next/uci-v1.md` | Important boundary: `d81.km` adds 1581 geometry for c64fs volumes; its source explicitly says CBM DOS disks on a 1581 are not handled. Hardware claims require trial records. |
-| CX loader allocates, relocates, and starts programs | `src/kernel/exec.s`, `tools/cx.py`, `include/breadbin.inc` | Implementation. |
-| On-machine editor, BASIC, assembler; host-side C-subset compiler and p-code VM | `src/bin/edit.s`, `src/bin/basic.s`, `src/bin/as.s`, `tools/cc.py`, `src/pvm/`, `docs/design/pvm.md` | Implementation; compiler host/on-target distinction matters. |
-| Breadbox replaces the Commodore KERNAL at run time | `src/kernel/main.s`, `src/kernel/proc.s`, `src/kernel/kbd.s`, `src/kernel/con.s`, `src/kernel/iec.s`, `README.md` | Implementation. Verify exact boot/vector path before expanding this explanation. |
-| Kernel is non-preemptible; user programs are preempted | `src/kernel/proc.s`, `src/kernel/main.s`, `src/kernel/k.inc` | Implementation. `proc.s` documents the non-preemptible kernel model; IEC I/O is a critical section. |
-| Stock C64, REU, and Ultimate are capability tiers | `README.md`, `docs/roadmap.md`, `docs/hardware-notes.md`, `docs/design/io-trial-protocol.md` | Product intent plus configuration-specific observations. Do not generalize hardware results beyond recorded setups. |
-| Project lineage and retained names | `README.md`, `LICENSE`, `include/breadbin.inc`, build rules in `Makefile` | Product description and current naming. |
+| Meet Breadbox | `README.md`, `docs/release-0.2.md`, `LICENSE`, `rootfs/`, `src/bin/init.s`, `src/kernel/main.s` | Release identity, system tiers, startup model, project lineage, and license. UCI v1 status is owner-confirmed as above. |
+| Booting Breadbox | `Makefile`, `tools/mkimage.py`, boot PRG sources, `src/kernel/main.s`, `src/bin/init.s`, `docs/release-0.2.md` | Build/run targets, image creation, boot sequence, and format-2 upgrade requirement. Device 8 is shown only as the usual `LOAD` convention; substitute the selected bootstrap device. |
+| Your First Session | `rootfs/home/readme`, `rootfs/etc/motd`, `rootfs/etc/help`, `src/bin/{pwd,ls,cat,mount,df,ps}.s`, `tests/test_system.py` | Supplied examples and command behavior. `/etc/help` is a short summary, not a complete `/bin` inventory. `df` reports root and `/tmp`, not every mounted volume. |
+| The C64 Keyboard and Screen | `src/kernel/keytab.inc`, `src/kernel/kbd.s`, `src/bin/sh.s`, `src/bin/edit.s`, `src/mod/con80.s`, `docs/release-0.2.md` | Shifted-minus pipe key, CTRL notation, shell/editor DEL differences, editor controls, and 80-column glyph limits. |
+| The Shell | `src/bin/sh.s`, `src/kernel/file.s`, `src/kernel/proc.s`, `tests/test_system.py` (`Readline`, `ShellOperators`, pipe/redirection/background tests) | Lookup, quoting, comments, wildcard behavior, completion/history, redirection, pipelines, `;`, `&&`, `||`, `$?`, background jobs, and parser limits: 127-character line, 32 tokens, 16 argv entries, 64-byte command-path buffer, and four history lines. No cursor movement/forward-delete; DEL backspaces at end of line. |
+| Programs and Tools | `src/bin/*.s`, `src/pc/bas.c`, `src/pc/brun.c`, `src/pc/inc/rt.c`, `tools/{cc.py,cc_pcode.py,cx.py,pvmlink.py,mkimage.py}`, `src/pvm/`, `src/mod/*.s`, `rootfs/etc/help`, `tests/` | Installed command families and limits. `/etc/help` omits several shipped commands; `/bin` is the installed executable inventory. The 0.2 `bas` compiler is distinct from legacy `basic`. |
+| Files and Directories | `src/kernel/{fs.s,file.s,proc.s}`, `src/bin/{pwd,ls,cat,cp,mv,rm,mkdir,rmdir,touch,stat}.s`, `rootfs/`, `tests/test_system.py` | Paths, cwd, directories, file operations, c64fs name limits, and CBM DOS flat-directory boundary. `touch` creates missing files; it does not update timestamps. |
+| Disks and Storage | `src/kernel/{blk.s,fs.s,file.s}`, `src/bin/{mount,umount,format,cache,eject,reattach,sync,df}.s`, `src/mod/{cbm,d81,fast,uci}.s`, `tools/mkimage.py`, `docs/filesystem.md`, `docs/release-0.2.md` | Mounts, format-2 layout, CBM DOS behavior, REU RAM disk/cache, write-back timing, sync, single-drive swap, 1581 data disks, UCI v1, fast module, and known physical JiffyDOS write issue. Boot-device and media-swap qualifications are owner-confirmed. |
+| Processes and Jobs | `src/kernel/{proc.s,exec.s,k.inc}`, `src/bin/{sh,ps,kill,count,sleep,exec}.s`, `tests/test_system.py` | Eight process slots, per-process descriptors, system open-file table, scheduler, signals, pipes, `exec`, jobs, and `ps`. RUN/STOP is a signal request; a user loop that never enters the kernel may not observe it promptly. |
+| Worked Projects | Command sources above; `src/pc/bas.c`, `src/pc/brun.c`, `src/pc/inc/rt.c`, `src/bin/as.s`, `include/breadbin.inc`, `tools/cc.py`, `tools/test_as.py`, `tools/test_bas.py`, `tools/test_cc.py` | Examples were checked against the shipped command syntax and interfaces. `BUILD` is an unnumbered immediate compiler command, not a numbered BASIC statement. |
+| Programming Overview | `tools/cc.py`, `tools/cc_pcode.py`, `tools/pvmlink.py`, `src/pvm/`, `src/bin/as.s`, `include/breadbin.inc` | On-machine assembler, native C-subset backend, p-code backend, and shared runtime. Native backend uses static locals and does not support recursion; p-code backend supports recursion. |
+| 6502 Assembly | `src/bin/as.s`, `src/bin/as_ops.inc`, `include/breadbin.inc`, `tools/test_as.py` | Two-pass assembler, official NMOS 6502 mnemonic set, directives, numeric syntax, relocation behavior, and finite symbol/output limits. |
+| Compiled BASIC | `src/pc/bas.c`, `src/pc/brun.c`, `src/pc/inc/rt.c`, `src/pvm/`, `tools/test_bas.py`, `tools/test_bas_rt.py`, `docs/release-0.2.md` | Microsoft-style early BASIC with strings, arrays, four-decimal fixed-point numbers, SAVE/LOAD, BUILD, `.bx`, and `brun`. It is not floating point or full Microsoft/Commodore BASIC compatibility. |
+| CX Executable Format | `tools/cx.py`, `src/kernel/exec.s`, `include/breadbin.inc`, `src/mod/`, `src/pvm/` | CX formats 1/2/3, relocation tables, BSS, shared-library identity/path, module-specific header, and loader validation. `.bx` is a separate BASIC format. |
+| System-Call Interface | `include/breadbin.inc`, `src/kernel/sys.s`, `src/kernel/{proc.s,exec.s,file.s,fs.s,blk.s,mem.s}`, `src/mod/` | 34-entry call table, register convention, standard descriptors, process/file/device calls, flags, and errno values. Exact call signatures are taken from the 0.2 include and implementation. |
+| Kernel Modules | `src/bin/mod.s`, `src/mod/{con80,cbm,d81,fast,uci,eject,hello}.s`, `src/mod/1581.s`, `mk/modules.mk`, `tools/test_modules.py`, `tests/test_con80.py`, `tests/test_fast.py`, `tools/test_uci_sim.py` | Module loading, root restrictions, API identity, slots, and lifetimes. fast is omitted when JIFFY=0; 1581.s is LAB-only and not shipped; hello is the shipped demonstration module; eject is loaded on demand and requires the 256 KB REU workflow. |
+| Boot and Startup | `src/kernel/main.s`, `src/kernel/proc.s`, `src/bin/init.s`, boot PRG sources, `rootfs/etc/` | KERNAL handoff, memory mapping, interrupt vectors, init, motd, login/shell startup, and boot-device selection. |
+| Memory | `src/kernel/mem.s`, `src/kernel/k.inc`, `src/kernel/exec.s`, `src/mod/con80.s`, `src/kernel/blk.s` | User pool, process contexts, page allocation, BSS, REU bank partitioning, and 80-column bitmap memory. |
+| Kernel Architecture | `src/kernel/main.s`, `src/kernel/proc.s`, `src/kernel/sys.s`, `src/kernel/file.s`, `src/kernel/blk.s`, `src/kernel/iec.s` | IRQ/scheduler model, non-preemptible kernel sections, system-call dispatch, file layer, block cache, and IEC serialization. |
+| Filesystem Internals | `src/kernel/fs.s`, `src/kernel/file.s`, `src/kernel/blk.s`, `src/mod/cbm.s`, `src/mod/d81.s`, `docs/filesystem.md` | c64fs format 2 metadata, inode and directory structures, block allocation, CBM DOS backend, 1581 geometry, REU volume, and write-back behavior. |
+| IEC and Drives | `src/kernel/iec.s`, `src/kernel/blk.s`, `src/mod/fast.s`, `src/mod/d81.s`, `src/mod/uci.s`, `docs/release-0.2.md` | IEC device communication, JiffyDOS, fast module measurements, 1581 data-only support, Ultimate UCI, and 1571 emulation-only qualification. |
+| Hardware Compatibility | `README.md`, `docs/release-0.2.md`, `tests/test_con80.py`, `tools/test_con80_sim.py`, `tests/test_fast.py`, `tools/test_ultimate.py` | STOCK C64/STOCK 1541 baseline and named optional capabilities. Do not extrapolate emulator results to physical hardware or invent PAL/NTSC differences. |
+| Command Reference | `src/bin/*.s`, `src/pc/bas.c`, `src/pc/brun.c`, `src/pc/inc/rt.c`, `rootfs/etc/help`, `Makefile` | Alphabetical 0.2 command inventory and synopsis. `init` is present but is a system process; laboratory-only tools are not part of the standard release list. |
+| Configuration Reference | `rootfs/etc/{help,motd,passwd}`, `src/bin/theme.s`, `tools/mkimage.py`, `src/bin/{init,theme,passwd}.s`, `src/mod/con80.s`, `Makefile`, `mk/` | Shipped system files, account layout, theme/con80 startup settings, and build-time `JIFFY`, `CACHE`, and `NBUF` options. |
+| Error Reference | `include/breadbin.inc`, `src/kernel/{file.s,fs.s,proc.s,exec.s,blk.s}`, `src/mod/` | Defined errno values and common failure paths. Error descriptions are tied to the 0.2 interface, not a claim of full POSIX errno compatibility. |
+| File and Disk Formats | `src/kernel/fs.s`, `src/kernel/blk.s`, `tools/mkimage.py`, `tools/cx.py`, `src/pc/bas.c`, `src/pc/brun.c`, `src/pc/inc/rt.c`, `include/breadbin.inc` | c64fs format 2, CBM DOS, D64/D81, CX 1/2/3, `.bx`, and source/build formats. |
+| Credits and Licensing | `LICENSE`, source file headers, `tools/mkimage.py`, `tools/vicetest.py`, upstream Breadbin repository, `src/mod/con80.s` font notice | Object-specific source attribution and license boundaries. The Novaterm font is credited without inventing a separate license. |
+| Glossary and References | Terms are defined from the chapters above; bibliography points to the 0.2 release, upstream Breadbin, Commodore manuals, and VICE documentation. | Editorial reference aids; not independent implementation evidence. |
 
+## Recheck before publication
 
-## Chapter: Your First Session
-
-| Manual claim / exercise | Product-repository evidence | Basis / qualification |
-|---|---|---|
-| `help` displays the installed command summary | `src/bin/help.s`, `rootfs/etc/help` | Implementation and shipped rootfs content. |
-| `pwd`, `ls /`, `cat /etc/motd`, `ls /bin` | `src/bin/pwd.s`, `src/bin/ls.s`, `src/bin/cat.s`, `rootfs/etc/motd`, build rule in `Makefile` | Commands and paths verified against current source and rootfs. |
-| Supplied readme and three-stage pipeline | `rootfs/home/readme`, `src/bin/sh.s`, `src/kernel/file.s`, `tests/test_system.py::Boot.test_05_pipe_three_stages` | The exact example is present in the shipped readme and exercised by a VICE system test. |
-| `cd` changes the shell's working directory | `src/bin/sh.s`, `src/kernel/proc.s`, `tests/test_system.py::Boot.test_07_directories` | `cd` is a shell built-in; cwd is per process. |
-| `>` replaces and `>>` appends | `src/bin/sh.s`, `src/kernel/file.s`, `tests/test_system.py::Boot.test_06_redirect_roundtrip` | Shell opens with create/truncate or create/append; exact round-trip is tested. |
-| `count` prints once per second; background execution | `src/bin/count.s`, `src/bin/sh.s`, `src/kernel/proc.s` | Implementation. `count` sleeps 60 ticks between lines. |
-| The installed help text is a system-image inventory | `rootfs/etc/help`, `src/bin/help.s` | Shipped rootfs content and command implementation. |
-| `mount`, `df`, and `ps` provide storage/process inventory | `src/bin/mount.s`, `src/bin/df.s`, `src/bin/ps.s`, kernel mount/process info syscalls | Implementation. Output is live system state and should not be quoted as fixed output. |
-| `jobs`, `ps`, and `kill PID` | `src/bin/sh.s`, `src/bin/ps.s`, `src/bin/kill.s`, `src/kernel/proc.s`, `tests/test_system.py` | Interface and implementation; kill defaults to SIGTERM. |
-| RUN/STOP interrupts the foreground job | `src/kernel/proc.s`, `tests/test_system.py::Boot.test_13_ctrl_c_blocked_reader`, related foreground Ctrl-C tests | IRQ path and system-test coverage. |
-
-
-
-## Chapter: Disks and Storage
-
-| Manual claim | Product-repository evidence | Basis / qualification |
-|---|---|---|
-| Device roles: boot drive 8, REU RAM disk, drives 9–11; mount table has four entries including /tmp | `src/kernel/blk.s`, `src/kernel/k.inc`, `src/kernel/fs.s`, `src/bin/mount.s`, `docs/filesystem.md` | Implementation and product documentation. Internal device indices differ from user-facing drive numbers. |
-| Mount attaches a device at an existing directory; unmount refuses busy volumes | `src/bin/mount.s`, `src/bin/umount.s`, `src/kernel/fs.s`, `src/kernel/file.s`, `docs/filesystem.md` | Command interface and kernel implementation. Busy includes open files and a process cwd on the mounted device. |
-| c64fs and CBM DOS are distinct supported volume types | `src/kernel/fs.s`, `src/mod/cbm.s`, `src/kernel/blk.s`, `docs/filesystem.md` | Implementation. c64fs supports directories and executable files; CBM DOS is a flat directory and is not executable storage. |
-| Formatting is destructive; only drives 9–11; default c64fs; drive 8 and mounted disks are refused | `src/bin/format.s`, `src/kernel/fs.s`, `docs/filesystem.md` | Command implementation and product documentation. Real-drive duration is documented observation, not a universal timing guarantee. |
-| REU /tmp is volatile and boot initializes it; REU can separately cache boot-disk blocks | `src/kernel/blk.s`, `src/kernel/fs.s`, `src/kernel/k.inc`, `docs/filesystem.md` | Implementation. Cache requires at least four REU banks in the configured build; REU root-image boot is a separate configuration and not covered as an ordinary /tmp setup here. |
-| eject/reattach allows single-drive disk swapping with a sufficient REU cache | `src/bin/eject.s`, `src/bin/reattach.s`, `src/kernel/blk.s`, `src/kernel/fs.s`, `docs/filesystem.md` | Implementation and product documentation. Reattach checks the CBM label and c64fs build identifier; writes under / wait while the boot disk is ejected. |
-| 1581 support is for c64fs volumes, not ordinary CBM DOS disks | `src/mod/d81.s`, `src/mod/cbm.s`, `src/bin/format.s`, `docs/filesystem.md` | Implementation. Module must be loaded before mounting/formatting; unload is refused while a volume uses its geometry. |
-| Host-side mkimage workflows build, inspect, upgrade, and create D81 images | `tools/mkimage.py`, `docs/filesystem.md`, `Makefile` | Host-tool implementation and product documentation. Format-1 images can be inspected but current kernel mounts format 2; upgrading without a replacement boot program preserves an incompatible old boot file. |
-| c64fs limits: 35,840-byte files, 127 inodes available to files/directories, 683/3200/2048 blocks, 14-character names, 47-character cwd path, 24 system open files, 8 per process | `src/kernel/fs.s`, `src/kernel/k.inc`, `src/kernel/file.s`, `src/kernel/proc.s`, `docs/filesystem.md` | Implementation constants and product documentation. REU block count is capacity/configuration dependent up to 2048. |
-| UCI / Ultimate host storage is not presented as a generally available disk workflow in this chapter | `src/mod/uci.s`, `src/bin/mount.s`, `docs/design/next/uci-v1.md` | Deliberate exclusion: source labels UCI v1 throwaway/development-only. Revisit only when its status changes. |
-
-## Review notes
-
-- Re-check the product revision before publishing a release of the manual. This ledger records the revision used during drafting, not a permanent promise about future source.
-- For user procedures, verify exact command syntax and expected output against the current program and a reproducible test.
-- For hardware claims, name the C64, drive model/ROM, expansion, Ultimate firmware, and software revision when the source records provide them.
-- If a claim cannot be tied to implementation or a test, mark it as uncertain or omit it.
-
-## Chapter: The C64 Keyboard and Screen
-
-| Manual claim | Product-repository evidence | Basis / qualification |
-|---|---|---|
-| The shifted minus key produces the shell pipeline character | `src/kernel/keytab.inc`, `src/bin/sh.s` | Keyboard decode table maps the shifted minus matrix position; shell source documents and parses pipelines. |
-| Control notation means hold CTRL and press the named key | `src/kernel/kbd.s`, `src/kernel/keytab.inc` | CTRL is a keyboard-matrix modifier; the control decode table maps letter positions to control PETSCII values. |
-| DEL backspaces in the shell line editor | `src/bin/sh.s` | `readline` handles `K_DEL` by reducing the input-line length and emitting DEL. |
-| DEL backspaces in the full-screen editor; CTRL-O saves, CTRL-X quits, CTRL-K deletes a line | `src/bin/edit.s` | Key dispatch compares the decoded control values and key constants; behavior is implemented in the editor. |
-| The C64 up-arrow and left-arrow occupy character positions represented as caret and underscore in modern notation | `src/kernel/keytab.inc` | The unshifted decode table labels the positions UP-ARROW and LEFT-ARROW; the printed manual uses modern typographic stand-ins, not literal C64 glyph artwork. |
-
-## Introductory expansion notes
-
-| Manual claim / orientation | Product-repository evidence | Basis / qualification |
-|---|---|---|
-| Initialization displays the message of the day and starts login or the shell | `src/bin/init.s`, `rootfs/etc/motd`, `rootfs/etc/passwd` | Implementation. The login path is conditional on the passwd file existing. |
-| `/etc`, `/home`, and `/tmp` have distinct roles in the supplied image | `rootfs/etc/help`, `rootfs/home/readme`, rootfs image construction, `src/kernel/main.s` | Shipped content and implementation. `/tmp` as REU storage is conditional on REU availability. |
-| The first-session inventory commands are available | `rootfs/etc/help`, `src/bin/mount.s`, `src/bin/df.s`, `src/bin/ps.s` | Shipped command summary and implementations. Their output depends on current mounts and running processes. |
-| Process slots are a shared system limit, not a background-job quota | `src/kernel/k.inc`, `src/kernel/proc.s`, `src/kernel/exec.s` | Implementation. `MAXPROC=8`; shell, init, and external commands all use the process table. |
-
-## Chapter: The Shell
-
-| Manual claim / tutorial exercise | Product-repository evidence | Basis / qualification |
-|---|---|---|
-| Command lookup uses `/bin` unless the command name contains a slash | `src/bin/sh.s` (`make_path`) | Implementation. |
-| Console line editing supports DEL as backspace at the end of the line, CTRL-D on an empty line, TAB completion, and UP/DOWN history | `src/bin/sh.s` (`readline`, `addch`, `hshow`), `tests/test_system.py::Readline` | Implementation and VICE system tests. DEL decrements the line length and emits the C64 DEL control; there is no cursor movement or forward-delete operation. History is a four-entry in-memory ring per shell. |
-| TAB completion completes command names in `/bin`, file names elsewhere, common prefixes, and lists ambiguous matches | `src/bin/sh.s` (`complete`, `glob`), `tests/test_system.py::Readline` | Implementation and system tests for command completion, post-pipe completion, directory slash, ambiguous matches, no-match behavior, and existing patterns. |
-| Single and double quotes group text; shell operators inside quotes are literal | `src/bin/sh.s` (`tokenize`), `tests/test_system.py::Boot.test_18_basic_pipe` | Implementation. Both quote characters use the same grouping logic; there is no backslash escape processing. |
-| `#` begins a comment at the start of a new token | `src/bin/sh.s` (`tokenize`) | Implementation. A hash within an already-started word is ordinary text. |
-| `*` and `?` expand against directory entries; unmatched patterns remain literal; dot names require a leading-dot pattern | `src/bin/sh.s` (`is_glob`, `glob`, `match`), `tests/test_system.py::Boot.test_23_wildcards_and_jobs` | Implementation and VICE tests for wildcard expansion and unmatched patterns. |
-| Built-ins are `cd`, `jobs`, `kill`, and `exit`; scripts run with `sh file` | `src/bin/sh.s` (`builtin`, startup argument handling) | Implementation. Built-ins execute in the shell process and are not ordinary pipeline stages. |
-| `<`, `>`, and `>>` connect standard input/output to files | `src/bin/sh.s` (`run_cmd`), `src/kernel/file.s`, `tests/test_system.py::Boot.test_06_redirect_roundtrip` | Implementation and system test for replace/append output redirection. Input redirection is implemented in the same parser/execution path. |
-| `|` creates pipelines; pipe readers/writers block and broken readers signal writers | `src/bin/sh.s`, `src/kernel/file.s`, `src/kernel/proc.s`, `tests/test_system.py::Boot.test_05_pipe_three_stages`, `Boot.test_11_head_pipe_early_exit`, `Boot.test_12_sigpipe` | Implementation and VICE system tests. |
-| `;`, `&&`, and `||` sequence or conditionally execute commands; `$?` expands the previous status | `src/bin/sh.s` (`run_line`, `T_DOLLAR`), `tests/test_system.py::ShellOperators` | Implementation and VICE tests for both conditional operators, chained conditions, and success/failure status expansion. |
-| Trailing `&` starts a background command; `jobs` lists shell children and `ps` lists system processes | `src/bin/sh.s`, `src/bin/ps.s`, `src/kernel/proc.s`, `tests/test_system.py::Boot.test_08_background_and_kill`, `Boot.test_21_many_sleepers_stay_responsive` | Implementation and system tests. |
-| Shell limits are 127 input characters, 32 tokens, and 16 argument-vector entries | `src/bin/sh.s` (`LINEMAX`, `MAXTOK`, `MAXARG`) | Current implementation constants; not a general system-wide limit. |
-| There is no variable expansion beyond `$?`, command substitution, arithmetic expansion, or backslash escaping | `src/bin/sh.s` tokenizer and expansion logic | Negative capability claim derived from the complete current shell parser; re-check when the grammar changes. |
-
-## Chapter: Files and Directories
-
-| Manual claim / exercise | Product-repository evidence | Basis / qualification |
-|---|---|---|
-| The supplied root tree includes `/bin`, `/etc`, `/home`, `/lib`, `/mnt`, and `/tmp` | `rootfs/` tree, `tools/mkimage.py` | Shipped image contents. Optional runtime mounts, especially REU-backed `/tmp`, are distinct from the rootfs directory entry. |
-| `pwd` reports the working directory; `ls` lists current or named directories and files | `src/bin/pwd.s`, `src/bin/ls.s`, `src/kernel/proc.s`, `src/kernel/file.s` | Implementation. `ls -l` obtains type/size via stat; `-a` includes dot-prefixed entries. |
-| Absolute paths start at root; relative paths use per-process cwd; `.` and `..` are resolved by path lookup | `src/kernel/fs.s` (namei/path lookup), `src/kernel/proc.s` (cwd per process), `src/bin/sh.s` (`cd`), `tests/test_system.py::Boot.test_07_directories`, `Boot.test_16_paths` | Implementation and VICE tests. Mounted-filesystem root traversal is described in `docs/filesystem.md`. |
-| Path and name limits: 48-byte cwd buffer; 14-character c64fs names | `src/kernel/k.inc` (`CWDLEN=48`, `NAME_MAX=14`), `src/kernel/fs.s`, `docs/filesystem.md` | Implementation constants and product filesystem documentation. The 48-byte value is the cwd/path buffer limit; do not imply every input buffer is independently 48 bytes without checking its caller. |
-| Breadbox paths are case-sensitive | `docs/filesystem.md`, `src/kernel/fs.s` directory lookup | Product filesystem documentation and implementation. |
-| `cd` is a shell built-in; a process has its own cwd and children inherit it | `src/bin/sh.s`, `src/kernel/proc.s` (`p_cwddev`, `p_cwdino`), `tests/test_system.py::Boot.test_07_directories` | Implementation and system test. |
-| `mkdir` creates directories; `rmdir` only removes empty directories; `rm` unlinks files | `src/bin/mkdir.s`, `src/bin/rmdir.s`, `src/bin/rm.s`, `src/kernel/file.s` (`sys_mkdir`, `sys_rmdir`, `sys_unlink`), `tests/test_system.py::Boot.test_07_directories` | Implementation and VICE test including non-empty-directory refusal. |
-| `cp` copies file contents; `mv` renames/moves a file or directory | `src/bin/cp.s`, `src/bin/mv.s`, `src/kernel/file.s` (`sys_rename`), `tests/test_system.py::Boot.test_10_mv_cp` | Implementation and system test. Destination-directory behavior is implemented by command-side target handling. |
-| `cat` reads files to standard output; shell redirection can create/truncate or append | `src/bin/cat.s`, `src/bin/echo.s`, `src/bin/sh.s`, `tests/test_system.py::Boot.test_06_redirect_roundtrip` | Implementation and VICE test. |
-| `stat` reports type, size, inode, links, and device; `df` reports filesystem capacity and inode counts | `src/bin/stat.s`, `src/bin/df.s`, `src/kernel/file.s` (`sys_stat`, `sys_fsinfo`), `docs/filesystem.md` | Implementation and product filesystem documentation. |
-| c64fs has real directories; CBM DOS is a flat directory without mkdir or executable loading | `docs/filesystem.md`, `src/mod/cbm.s`, `src/kernel/fs.s`, `src/kernel/file.s` | Product documentation and backend implementation. Full disk/mount procedures belong to the storage chapter. |
-| c64fs stores no useful timestamps; file data is allocated in 256-byte blocks | `docs/filesystem.md`, `src/kernel/fs.s`, `src/kernel/blk.s` | Product filesystem documentation and implementation. |
+- Rebuild the PDF from the exact documentation commit and record that commit in the release artifact.
+- Re-run the product test suite after the two locked-signing `test_land` errors can be retried; do not copy the tag annotation's host-test count without resolving the discrepancy.
+- Verify hardware-dependent claims against the exact C64, drive model/ROM, REU, Ultimate firmware, and product revision being described.
+- Revisit this ledger whenever a later product tag changes command syntax, storage semantics, module availability, or ABI details.

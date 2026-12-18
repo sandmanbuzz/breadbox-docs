@@ -1,0 +1,16 @@
+\chapter{Credits and Licensing}
+\label{app:credits}
+
+\index{MIT License}
+\index{Novaterm font}
+
+Breadbox 0.2 is distributed under the MIT License. The product source repository's \path{LICENSE} file contains the complete license text and the copyright notice for the project. The following source-derived objects are identified individually so that their provenance is not hidden by the project-wide notice.
+
+\begin{description}
+  \item[Upstream Breadbin components] The c64fs format-2 implementation, the filesystem write-back cache, \path{tools/mkimage.py}, and the \cmd{sort}, \cmd{tail}, \cmd{tee}, and \cmd{touch} programs are ported or derived from the upstream Breadbin project by Konstantinos Patronas. These objects are covered by the upstream Breadbin MIT License.
+  \item[Chess and Tetris programs] The \cmd{chess} and \cmd{tetris} programs are ports of the corresponding upstream Breadbin games. The original game implementations are credited in their source to Elena; the upstream Breadbin distribution is MIT-licensed.
+  \item[80-column font] The font data used by \cmd{con80} is based on the Novaterm 9.6 80-column font by Nick Rossi, reordered for Breadbox's screen codes. The public source archive cited by the project does not include a separate license text; no additional license is asserted here.
+  \item[VICE test driver] The host-side \path{tools/vicetest.py} test driver is MIT-licensed and credited to Konstantinos Patronas in the product source.
+\end{description}
+
+The product repository contains the source notices and license files for these components. When redistributing source or binaries, preserve the applicable copyright and license notices alongside the object to which they apply.

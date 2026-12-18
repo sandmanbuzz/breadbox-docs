@@ -1,26 +1,39 @@
 \chapter{Disks and Storage}
 \label{ch:storage}
 
-The filesystem chapter explained how Breadbox presents files and directories as one tree. This chapter looks beneath that tree: which devices provide the storage, how a disk is mounted, what the two disk formats mean, and how to prepare media for use.
+\index{c64fs}
+\index{CBM DOS}
+\index{REU!RAM disk}
+\index{REU!block cache}
+\index{write-back cache}
+\index{single-drive disk swap}
+\index{1581}
+\index{JiffyDOS}
+\index{UCI}
+
+The filesystem chapter explained how Breadbox presents files and directories as one tree. This chapter looks beneath that tree: which devices provide storage, how a disk is mounted, what the different disk formats mean, and how to prepare and exchange media.
 
 The central distinction is between a \emph{path} and the \emph{volume} behind it. A path such as \path{/mnt} is a place in the directory tree. Mounting attaches a device and its filesystem at that place. The path syntax stays familiar, but the operations available there depend on the kind of volume mounted.
 
 \section{The storage devices}
 
-Breadbox numbers its block devices internally. In ordinary use, you work with drive numbers and mount points rather than device numbers:
+Breadbox uses an internal device table. In ordinary use, you work with drive numbers and mount points rather than internal device numbers:
 
 \begin{center}
 \begin{tabular}{lll}
+\toprule
 \textbf{Device} & \textbf{What it represents} & \textbf{Usual place}\\
-0 & Boot disk in drive 8 & \path{/}\\
+\midrule
+0 & Boot disk in the current device (usually 8) & \path{/}\\
 1 & REU RAM disk, when available & \path{/tmp}\\
 2 & Drive 9 & Chosen mount point\\
 3 & Drive 10 & Chosen mount point\\
-4 & Drive 11 & Chosen mount point
+4 & Drive 11 & Chosen mount point\\
+\bottomrule
 \end{tabular}
 \end{center}
 
-The boot disk is mounted at \path{/} automatically. With a supported REU, Breadbox normally provides a temporary filesystem at \path{/tmp}. Drives 9, 10, and 11 can hold additional disks. The mount table has room for four active mounts in total, including \path{/tmp}.
+The boot disk is mounted at \path{/} automatically. The device is the one selected by the DOS bootstrap; device 8 is the usual C64 convention, not a fixed property of the kernel. A development or test setup may boot from another device. With a supported REU, Breadbox normally provides a temporary filesystem at \path{/tmp}. Drives 9, 10, and 11 can hold additional disks. The mount table has room for four active mounts in total, including \path{/tmp}.
 
 Use \cmd{mount} without arguments to see the current arrangement:
 
@@ -28,7 +41,7 @@ Use \cmd{mount} without arguments to see the current arrangement:
 mount
 \end{lstlisting}
 
-The listing identifies the drive or device, its mount point, and the filesystem type. Treat it as a report of the machine's current state, not as a fixed inventory: the output changes with the disks and expansion hardware present.
+The listing identifies the drive or device, its mount point, and the filesystem type. Treat it as a report of the machine's current state, not as a fixed inventory.
 
 \section{Mounting another disk}
 
@@ -61,9 +74,7 @@ Breadbox supports two importantly different filesystems on ordinary 1541 media.
 
 c64fs is the native Breadbox filesystem. It supports directories, relative and absolute paths, and executable programs. The boot disk uses c64fs for its files, while retaining a small Commodore DOS directory entry for the boot program itself.
 
-Other C64 software does not understand c64fs. It sees the boot entry and a disk whose Commodore BAM marks the sectors as allocated. This is deliberate: the drive's own DOS must not allocate sectors over Breadbox's filesystem.
-
-Use c64fs for Breadbox work: programs, source files, directories, and data that you want to navigate as a normal filesystem tree.
+Other C64 software does not understand c64fs. It sees the boot entry and a disk whose Commodore BAM marks the sectors as allocated. This is deliberate: the drive's own DOS must not allocate sectors over Breadbox's filesystem. Use c64fs for Breadbox programs, source files, directories, and data that you want to navigate as a normal filesystem tree.
 
 \subsection{CBM DOS: exchange disks}
 
@@ -75,7 +86,7 @@ The two filesystems have different capabilities even though both appear in the s
 
 \section{Formatting a disk}
 
-The \cmd{format} command creates a new disk in drive 9, 10, or 11:
+The \cmd{format} command creates a new disk in a supported secondary drive:
 
 \begin{lstlisting}
 format 9
@@ -85,11 +96,11 @@ format 9 c64fs work
 
 The default is c64fs, and the default disk name is \path{breadbin}. Choose \path{cbm} for a normal C64 exchange disk or \path{c64fs} for a Breadbox disk. Formatting erases the disk. Breadbox asks for confirmation before proceeding.
 
-\begin{quote}
-\textbf{Destructive operation.} Check the drive number and disk before answering the confirmation prompt. The command refuses to format drive 8, which holds the running system, and refuses a disk that is currently mounted.
-\end{quote}
+\begin{caution}[Destructive operation]
+Check the drive number and disk before answering the confirmation prompt. The command refuses to format the current boot device or a disk that is currently mounted. The boot device is usually 8, but use the device selected by your bootstrap rather than assuming that it must always be 8.
+\end{caution}
 
-Formatting first asks the drive's own DOS to lay down the sector headers. For a CBM disk, that is the whole operation. For c64fs, Breadbox then writes its superblock, allocation bitmap, inode table, and empty root directory, and marks the disk's sectors allocated in the CBM BAM.
+Formatting first asks the drive's own DOS to lay down the sector headers. For a CBM disk, that is the whole operation. For c64fs, Breadbox then writes its format-2 superblock, allocation bitmap, inode table, and empty root directory, and marks the disk's sectors allocated in the CBM BAM.
 
 On a real 1541, formatting takes roughly a minute and a half. The system pauses while the drive performs the operation. When it finishes, mount the new disk:
 
@@ -97,26 +108,61 @@ On a real 1541, formatting takes roughly a minute and a half. The system pauses 
 mount 9 /mnt
 \end{lstlisting}
 
-\section{The REU and \texttt{/tmp}}
+To format a 1581 as a c64fs data disk, first load the 1581 module:
+
+\begin{lstlisting}
+mod load /lib/km/d81
+format 9 c64fs work
+mount 9 /mnt
+\end{lstlisting}
+
+A 1581 volume is not a boot disk. The module does not make ordinary CBM DOS 1581 disks mountable as c64fs.
+
+\section{The REU and its temporary filesystem}
 
 When a supported REU is present, Breadbox normally makes a c64fs RAM disk and mounts it at \path{/tmp}. It is intended for temporary files and work that benefits from faster storage than a serial disk drive.
 
 The RAM disk is volatile: it is initialized at boot and its contents are empty after every reboot. Do not keep the only copy of anything important there. Without an REU, \path{/tmp} is simply an ordinary directory on the boot disk.
 
-The REU may also hold a cache of the boot disk's blocks. This is a separate role from the \path{/tmp} filesystem. On REUs with enough banks, the cache occupies memory above the RAM disk; a smaller REU may provide less temporary space or no boot-disk cache. The cache is write-through: a change to the boot disk is sent to the disk immediately rather than waiting for a later flush.
+The REU may also hold a cache of the boot disk's blocks. This is a separate role from the \path{/tmp} filesystem. The boot-drive cache uses the top three 64 KB REU banks. The remaining banks, up to eight, back \path{/tmp}. With a 256 KB REU, three banks hold the cache and one bank gives \path{/tmp} 64 KB. With fewer than four banks, there is no boot-drive cache. The RAM disk can grow to 512 KB when enough REU memory is installed.
+
+The \cmd{cache} command controls this REU cache:
+
+\begin{description}
+  \item[\cmd{cache stat}] Display cache state and counters.
+  \item[\cmd{cache on}] Enable cached reads.
+  \item[\cmd{cache off}] Bypass cached reads; writes continue to keep the cache coherent.
+  \item[\cmd{cache flush}] Discard the cached contents.
+\end{description}
+
+This is the boot-drive block cache, not the filesystem's write-back buffer cache described next.
+
+\section{Write-back and safe shutdown}
+
+Breadbox 0.2 uses a write-back filesystem buffer cache. A changed disk block may be held in memory before it is written to the drive. Closing a file that has been written flushes its changed blocks immediately. Other dirty changes reach the disk within about 8.5 seconds, or sooner when a buffer is reused or the system becomes idle.
+
+Use \cmd{sync} when you want all changed disk blocks written immediately:
+
+\begin{lstlisting}
+sync
+\end{lstlisting}
+
+Run it before switching off the C64 after recent writes. A successful buffered write does not necessarily mean every changed sector is already on the disk. If the drive reports an I/O error during a later flush, the operation that triggers that flush can fail even though an earlier write call returned.
+
+The write-back cache is not the REU block cache. The write-back cache has a short durability window; the REU cache mirrors boot-drive blocks and is used for fast reads and single-drive swapping. The \cmd{cache} command does not disable the write-back cache.
 
 \section{Using one drive for two disks}
 
-A single-drive system can temporarily use drive 8 for another disk if it has an REU large enough for the boot-disk block cache. The \cmd{eject} command first reads the blocks used by the boot filesystem into that cache. The boot disk can then be removed, and another disk mounted from drive 8:
+A single-drive system can temporarily use the boot drive for another disk if it has an REU large enough for the boot-drive cache. An REU of at least 256 KB provides the three cache banks required. The \cmd{eject} command first reads the blocks used by the boot filesystem into that cache. The boot disk can then be removed, and another disk mounted from the freed device:
 
 \begin{lstlisting}
 eject
 mount 8 /mnt
 \end{lstlisting}
 
-While the boot disk is out, reads from \path{/} are served by the REU cache. Operations that would modify \path{/} wait for the boot disk to return; they do not silently write to the temporary disk now in drive 8. Other mounts and the \path{/tmp} RAM disk are unaffected.
+The example uses device 8, the usual boot device. If your system booted from another device, substitute that device number. While the boot disk is out, reads from \path{/} are served by the REU cache. Operations that would modify \path{/} wait for the boot disk to return; they do not silently write to the temporary disk now in the drive. \path{/tmp} and other mounts are unaffected.
 
-When finished with the second disk, leave and unmount it, put the original boot disk back in drive 8, and reattach it:
+When finished with the second disk, leave and unmount it, put the original boot disk back in the boot device, and reattach it:
 
 \begin{lstlisting}
 cd /
@@ -124,11 +170,15 @@ umount /mnt
 reattach
 \end{lstlisting}
 
-Reattachment checks that the disk in the drive is the one that was ejected, using its CBM disk label and Breadbox build identifier. It also refuses while another mount still uses drive 8.
+Reattachment checks the disk label and Breadbox build identifier and refuses if they do not match the cached boot disk. Those values are not guaranteed to be unique, so do not rely on the check to distinguish every possible pair of disks. More importantly, the check is not protection against swapping media while a mounted volume is still in use.
 
-This workflow requires an REU with at least four banks for the cache. With no REU, or with too little REU memory, \cmd{eject} cannot make drive 8 available. The command is root-only. Its support module is loaded on demand and remains resident once loaded.
+\begin{caution}[Unmount before every physical disk swap]
+Never remove a disk while its volume remains mounted. Pending or later writes can be sent to the replacement disk and corrupt it. Before returning to the boot disk, leave the temporary mount, run \cmd{umount}, physically restore the original disk, and only then run \cmd{reattach}. Do not treat the media check as a substitute for this sequence.
+\end{caution}
 
-\section{1581 disks}
+The \cmd{eject} command requires the REU block cache and is root-only. It loads its support module on demand. With no REU or fewer than four REU banks, it cannot make the boot device available for a disk swap. While the boot disk is ejected, a program that tries to modify \path{/} waits until \cmd{reattach}; it can be interrupted in the usual way.
+
+\section{1581 data disks}
 
 A 1581 can hold a larger c64fs volume: 3,200 blocks, or 800 KB. It is mounted as an additional volume, not used as the boot disk. Breadbox's standard block mapping is for 1541 geometry, so load the 1581 module before mounting or formatting a 1581 c64fs disk:
 
@@ -139,13 +189,44 @@ mount 9 /mnt
 
 The module checks the drive's geometry when it is opened. It does not make ordinary CBM DOS disks on a 1581 mountable; the supported 1581 volume is c64fs. Do not unload the module while a 1581 volume is mounted.
 
-A 1581 volume can also be created with \cmd{format} after the module is loaded, or prepared on the host as a \path{.d81} image (see below). The 1581's own directory and allocation structures are kept out of the c64fs data area, just as the 1541's CBM structures are.
+\section{JiffyDOS and the fast 1541 module}
+
+With a JiffyDOS drive ROM, Breadbox 0.2 uses the JiffyDOS byte-transfer protocol automatically. The optional \cmd{fast} module is a separate drive-side block-transfer path for c64fs on a 1541. It requires a kernel built with \cmd{JIFFY=1} and is loaded with:
+
+\begin{lstlisting}
+mod load /lib/km/fast
+\end{lstlisting}
+
+It does not accelerate CBM DOS volumes. The recorded results depend on the drive and ROM: on a physical 1541, the fast module was faster than the standard protocol for reads and writes in the recorded test; on a C64 Ultimate's emulated 1541 with a JiffyDOS drive ROM, reads were 18--25 percent faster but writes about 5 percent slower than plain JiffyDOS; with a stock 1541 ROM, emulation measurements showed about 1.4--1.7 times standard-protocol speed. These are configuration-specific measurements, not a promise that every drive or operation will be faster.
+
+\begin{caution}[Physical JiffyDOS 1541 write limitation]
+Formatting or writing a disk on a real 1541 fitted with a JiffyDOS ROM can fail with an I/O error; reads were not seen to fail. A retry may succeed, but inspect the resulting copy before relying on it. A drive emulated by a C64 Ultimate is not affected by this reported issue. On an Ultimate, format and write using its emulated drive instead.
+\end{caution}
+
+\section{The Ultimate's file storage}
+
+UCI v1 is a current user-facing feature on a C64 Ultimate with its Command Interface enabled. Mount the Ultimate's file tree at a directory:
+
+\begin{lstlisting}
+mount uci /u
+ls /u
+\end{lstlisting}
+
+Ordinary Breadbox file operations then work through that mount. UCI v1 supports directories, executable files, and host filenames longer than c64fs's 14-character component limit. Its directory listings, however, display only the first 14 characters of a longer name and mark the truncation with a tilde. File sizes and positions are limited to 24 bits (16 MiB). It is a file-storage interface, not a general network facility. Unmount it when finished:
+
+\begin{lstlisting}
+umount /u
+\end{lstlisting}
+
+\begin{caution}[Check UCI transfers]
+UCI v1 has two known transfer-reporting limitations in the Ultimate firmware. A write to full storage can report success without all requested bytes being written, and a read error can be presented as end-of-file. A copy can therefore appear to finish while the destination is incomplete. After copying through UCI, compare source and destination sizes and inspect the resulting data; do not rely on the command exit status alone.
+\end{caution}
 
 \section{Preparing disk images on the host}
 
 The product repository includes \path{tools/mkimage.py}, which builds and inspects c64fs images. This is a host-side tool, run on the computer used to build Breadbox, not a command entered at the C64 prompt.
 
-For example, to create a disk image from a host directory:
+To create a disk image from a host directory:
 
 \begin{lstlisting}[language=bash]
 python3 tools/mkimage.py build data.d64 --boot build/breadbin.prg --root myfolder
@@ -158,7 +239,13 @@ python3 tools/mkimage.py ls build/breadbin.d64 /home
 python3 tools/mkimage.py cat build/breadbin.d64 /home/readme
 \end{lstlisting}
 
-The \cmd{ls} and \cmd{cat} subcommands can also read older format-1 c64fs images. The kernel mounts format 2; a format-1 image must be upgraded before it can be used as a current c64fs volume. When upgrading, supply a current boot program if the image is meant to boot: otherwise the old boot file is copied unchanged and will not understand the new filesystem format.
+Breadbox 0.2 uses c64fs format 2. It does not mount Breadbox disks made with the 0.1 format. The host tool can read old format-1 images for conversion, but the kernel cannot mount them. To upgrade a D64 or D81 image, create a new image and supply the current boot program:
+
+\begin{lstlisting}[language=bash]
+python3 tools/mkimage.py upgrade old.d64 new.d64 --boot build/breadbin.prg
+\end{lstlisting}
+
+The command leaves the original image untouched. The \cmd{--boot} option replaces the old format-1 boot file with the format-2 kernel. Without it, the old boot file is copied unchanged and the upgraded image will not boot the 0.2 filesystem. Keep the original until you have inspected the new image and confirmed that its files are present.
 
 To prepare a 1581 c64fs image:
 
@@ -166,13 +253,7 @@ To prepare a 1581 c64fs image:
 python3 tools/mkimage.py d81 data.d81 --root myfolder
 \end{lstlisting}
 
-Then transfer the image to the emulator or storage setup used by the C64, load \path{/lib/km/d81}, and mount the drive as described above.
-
-For an ordinary CBM DOS image, use VICE's \cmd{c1541} utility instead. For example:
-
-\begin{lstlisting}[language=bash]
-c1541 -format "mydisk,md" d64 mydisk.d64
-\end{lstlisting}
+Then transfer the image to the emulator or storage setup used by the C64, load \path{/lib/km/d81}, and mount the drive as described above. For an ordinary CBM DOS image, use VICE's \cmd{c1541} utility instead.
 
 \section{A practical disk workflow}
 
@@ -186,28 +267,27 @@ cp /home/readme /mnt/projects/readme
 ls -l /mnt/projects
 cd /
 umount /mnt
+sync
 \end{lstlisting}
 
 For a disk intended to travel between Breadbox and other C64 software, choose CBM DOS instead. Copy files to and from it, remembering that it is a flat directory and cannot hold executable Breadbox programs.
 
 \section{Storage limits at a glance}
 
-The current implementation has several fixed limits:
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+Limit & 0.2 value \\
+\midrule
+c64fs maximum file size & 35,840 bytes \\
+Inodes per disk & 128 total; inode zero reserved \\
+Blocks on a 1541 c64fs volume & 683 \\
+Blocks on a 1581 c64fs volume & 3,200 \\
+Blocks on the REU RAM disk & Up to 2,048 \\
+c64fs name length & 14 characters \\
+Mounts & 4, including \path{/tmp} \\
+Open files, system-wide & 24 \\
+Descriptors per process & 8 \\
+\bottomrule
+\end{tabularx}
 
-\begin{center}
-\begin{tabular}{ll}
-\textbf{Limit} & \textbf{Value}\\
-Maximum c64fs file size & 35,840 bytes\\
-Files and directories per disk & 127\\
-Blocks on a 1541 c64fs volume & 683\\
-Blocks on a 1581 c64fs volume & 3,200\\
-Blocks on the REU RAM disk & up to 2,048\\
-Maximum name length & 14 characters\\
-Maximum path length & 47 characters\\
-Simultaneous mounts & 4, including \path{/tmp}\\
-Open files, system-wide & 24\\
-Open files per process & 8
-\end{tabular}
-\end{center}
-
-These are implementation limits, not targets to work around casually. In particular, a large host-side disk image does not imply that a single file can exceed the c64fs maximum.
+The limits are implementation constraints, not targets to work around casually. In particular, a large host-side disk image does not imply that a single file can exceed the c64fs maximum. The command \cmd{df} reports free space on the root filesystem and \path{/tmp}; it is not a complete capacity report for every mounted volume.

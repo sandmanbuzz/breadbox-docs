@@ -1,3 +1,117 @@
 \chapter{Processes and Jobs}
 \label{ch:processes}
-\todo{Explain process lifecycle, scheduling, foreground/background jobs, signals, process limits, and blocking disk I/O.}
+
+\index{process limit}
+\index{file descriptor}
+\index{pipe}
+\index{signal}
+\index{process!background job}
+
+A Breadbox command normally runs as a process: it has a process ID, a working directory, open file descriptors, a memory allocation, and a place in the scheduler. Processes are the reason a long-running command can continue while you type another command, and the reason a pipeline can connect several programs without making them one large executable.
+
+Breadbox uses preemptive multitasking. A timer interrupt gives the scheduler regular opportunities to switch between ready processes. A process that waits for keyboard input, a pipe, a timer, or a disk operation can block; another ready process can run while it waits. This is a real operating-system process model, not a shell simulation.
+
+\section{Foreground commands}
+
+When you enter a command without an ampersand, the shell starts it as a foreground child and waits for it to finish. The shell prompt returns when that command exits. A pipeline behaves similarly: the shell starts the pipeline stages, connects their streams, and waits for the foreground job.
+
+Use \cmd{ps} to see the system process table:
+
+\begin{lstlisting}
+ps
+\end{lstlisting}
+
+Each process has a numeric process ID (PID). The PID identifies the process for commands such as \cmd{kill}. The table is system-wide; it can include the shell, the initial system process, and programs started by other processes.
+
+\section{Background jobs}
+
+A trailing \path{&} asks the shell to start a command in the background and return to the prompt without waiting for it:
+
+\begin{lstlisting}
+count > /tmp/count.out &
+jobs
+ps
+\end{lstlisting}
+
+\cmd{jobs} is a shell built-in. It reports background children that the current shell knows about. \cmd{ps} reports the whole process table, including processes that are not direct background jobs of this shell. A background job can continue while you enter commands, but it still consumes one of the system's limited process slots.
+
+To stop the example, find its PID with \cmd{ps} and signal it:
+
+\begin{lstlisting}
+kill 4
+\end{lstlisting}
+
+Use the PID shown by your own \cmd{ps}; the number above is only an example. \cmd{kill} without an explicit signal sends the normal termination signal. An optional numeric signal can be supplied when a stronger or different signal is needed. RUN/STOP is the convenient way to interrupt the current foreground command.
+
+\section{Signals and interruption}
+
+Signals are requests for a process to stop or otherwise react. Breadbox's user-facing signal model is intentionally small: the kernel records a pending signal and checks it when the process returns from a system call or is rescheduled. The ordinary commands do not install arbitrary signal handlers.
+
+RUN/STOP sends an interrupt signal to the foreground process. It does not mean “reset the computer”; it asks the running command to stop. Most commands return to the kernel often enough to observe it. A tight user-space loop that makes no system calls may not reach a signal-check point, so it can remain stuck; the compiled BASIC chapter calls out this limitation. The shell regains control when the foreground process has exited and the shell's wait completes.
+
+The external \cmd{kill} program and the shell's \cmd{kill} built-in both accept a PID. The built-in is useful under resource pressure: starting another external command itself requires a free process slot, but the shell can issue the signal directly. The shell chapter describes which operations are built-ins.
+
+\section{Waiting, exit status, and process replacement}
+
+A parent process can wait for a child and collect its exit status. The shell uses that status to implement \cmd{\$?}, \cmd{\&\&}, and \cmd{||}. A successful command conventionally exits with status zero; a nonzero status indicates failure or a program-specific result.
+
+The \cmd{exec} program is different from an ordinary command. It replaces the current process image with another program:
+
+\begin{lstlisting}
+exec /bin/sh
+\end{lstlisting}
+
+The replacement keeps the same PID, open descriptors, and working directory. There is no child process to wait for; \cmd{exec} returns to its caller only if the replacement fails. The login program uses this operation to become the user's shell without keeping an extra process alive.
+
+\section{Pipelines consume processes}
+
+A pipeline connects the standard output of one process to the standard input of the next:
+
+\begin{lstlisting}
+cat /etc/help | grep disks | wc
+\end{lstlisting}
+
+The pipe is a kernel-managed byte stream. A reader that reaches an empty pipe waits for more data; a writer that fills the pipe waits until the reader consumes some. If every reader closes the pipe, a later write signals the writer with \cmd{SIGPIPE}. This lets a program such as \cmd{head} stop early without forcing the upstream program to continue writing into a nonexistent reader.
+
+Each stage is a separate process. A pipeline therefore consumes process slots in addition to the shell and any other commands running at the same time. Keep this in mind when a pipeline or a collection of background jobs cannot start.
+
+\section{The process limit}
+
+Breadbox 0.2 supports at most eight processes at once. This is a system-wide limit, not eight background jobs in addition to the shell. The initial process, the shell, foreground commands, pipeline stages, and background commands all share the same table.
+
+A process start can fail when no slot is free. Check \cmd{ps}, stop work that is no longer needed, and retry. A shell built-in such as \cmd{kill} can still be useful when the process table is full because it does not need a new process slot.
+
+The system also has finite file resources: eight descriptors per process and 24 open-file entries shared by the system. Pipelines, redirections, and programs that leave files open all consume part of that budget. The file and process limits are independent; freeing a process does not necessarily close a descriptor held by a different live process.
+
+\section{Scheduling and blocked processes}
+
+The scheduler rotates among ready processes. A process that is blocked waiting for a resource is not runnable and does not consume CPU time until the condition that it awaits is satisfied. Examples include:
+
+\begin{itemize}
+  \item a shell waiting for a key or a child process;
+  \item a pipeline reader waiting for data, or a writer waiting for buffer space;
+  \item a program sleeping with \cmd{sleep};
+  \item a process waiting for a disk operation or for the boot disk to be returned after \cmd{eject}.
+\end{itemize}
+
+The kernel itself is not preempted in the middle of a kernel operation. User processes are preemptible, but a long disk transfer can hold the machine in a critical section while the serial bus is being driven. That is why a slow disk command can make the whole computer appear to pause even though the scheduler normally supports concurrent work.
+
+\begin{underhood}
+A timer interrupt records that a reschedule is due. The kernel switches processes at safe return points rather than interrupting arbitrary kernel code. Each process has a saved register/stack context, a separate current directory, an identity, and a set of descriptors. The process table has eight slots in 0.2. The fixed process limit is part of the kernel's memory budget, not a user-configurable job quota.
+\end{underhood}
+
+\section{A practical job-control sequence}
+
+The following sequence starts a long-running command, checks that it exists, and stops it:
+
+\begin{lstlisting}
+count > /tmp/count.out &
+ps
+jobs
+kill 4
+ps
+\end{lstlisting}
+
+Replace the example PID with the one reported by your system. If \cmd{jobs} no longer lists a child but \cmd{ps} still does, the process may not belong to the current shell. If a command cannot start, check the total process count before assuming the executable is missing.
+
+For shell syntax and the exact meaning of \cmd{\&}, conditional execution, and \cmd{\$?}, see \Cref{ch:shell}. For file descriptors, pipes, and standard streams, see \Cref{ch:system-interface}.
