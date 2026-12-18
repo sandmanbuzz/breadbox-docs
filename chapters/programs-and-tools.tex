@@ -258,7 +258,7 @@ mount uci /u
 ls /u
 \end{lstlisting}
 
-Ordinary Breadbox file operations then work through that mount. UCI v1 supports directories and executable files, and accepts host filenames longer than c64fs's 14-character component limit. Its directory listings truncate longer names to 14 characters and mark the cut with a tilde; file sizes and positions are limited to 16 MiB. It is a file-storage interface, not a general network facility. Its transfer-reporting caveats are described in \Cref{ch:storage}. Unmount it when finished:
+Ordinary Breadbox file operations then work through that mount. UCI v1 supports directories and executable files, and accepts host filenames longer than c64fs's 14-character component limit. Its directory listings truncate longer names to 14 characters and mark the cut with a tilde; that tilde is only a display marker, so use the full host filename in commands. File sizes and positions are limited to 16 MiB. It is a file-storage interface, not a general network facility. Its transfer-reporting caveats are described in \Cref{ch:storage}. Unmount it when finished:
 
 \begin{lstlisting}
 umount /u

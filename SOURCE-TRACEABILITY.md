@@ -19,7 +19,7 @@ This is the editorial evidence map for the Breadbox 0.2 manual. It records the i
 
 The v0.2 annotated tag says the VICE suite passed 184/184 across stock and JiffyDOS ROM configurations. Its annotation says 1049 host tests passed, while the peeled commit subject records 1047/1049 with two `test_land` failures caused by locked signing and asks for a rerun after unlock. This manual makes no claim that the host suite was fully green; the discrepancy is retained here for release-evidence follow-up.
 
-**Documentation build (2026-12-18):** `make clean && make pdf` completed successfully from this working tree. The resulting `build/book.pdf` is a 119-page A4 PDF (452,340 bytes) with table of contents, glossary, index, and bibliography. The final log contains no unresolved references/citations or empty bibliography. Six 13.14 pt overfull-box warnings remain at table/list boundaries; visual inspection is pending. Eleven test paths cited in this ledger were checked for existence at the immutable `v0.2` tag; all eleven are present.
+**Documentation build (2026-12-18):** `make clean && make pdf` completed successfully from this working tree. The resulting `build/book.pdf` is a 119-page A4 PDF (448,861 bytes) with table of contents, glossary, index, and bibliography. The final log contains no unresolved references/citations or empty bibliography. Six 13.14 pt overfull-box warnings remain at table/list boundaries; visual inspection is pending. Eleven test paths cited in this ledger were checked for existence at the immutable `v0.2` tag; all eleven are present.
 
 ## Editorial decisions for this edition
 
