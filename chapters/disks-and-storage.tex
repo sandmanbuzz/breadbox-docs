@@ -152,7 +152,7 @@ The write-back cache is not the REU block cache. The write-back cache has a shor
 
 \section{Using one drive for two disks}
 
-A single-drive system can temporarily use the boot drive for another disk if it has an REU large enough for the boot-drive cache. An REU of at least 256 KB provides the three cache banks required. The \cmd{eject} command first reads the blocks used by the boot filesystem into that cache. The boot disk can then be removed, and another disk mounted from the freed device:
+A single-drive system can temporarily use the boot drive for another disk if it has an REU large enough for the boot-drive cache. An REU of at least 256 KB provides the three cache banks required, but having enough REU memory does not guarantee that the cache is enabled: a kernel built with \cmd{CACHE=0} starts with it off. From the root account, run \cmd{cache stat}. If it reports \cmd{reu cache: off}, enable the cache with \cmd{cache on}; if it reports \cmd{reu cache: none}, there is no usable cache and the eject workflow cannot proceed. The \cmd{eject} command is root-only and first reads the blocks used by the boot filesystem into that cache. The boot disk can then be removed, and another disk mounted from the freed device:
 
 \begin{lstlisting}
 eject

@@ -17,11 +17,10 @@ Run \cmd{bas} with no arguments to enter the prompt. Numbered lines are stored a
 \begin{lstlisting}
 bas
 10 PRINT "HELLO"
-20 GOTO 10
 RUN
 \end{lstlisting}
 
-Use \cmd{LIST} to display the program, \cmd{NEW} to clear it, and \cmd{BYE} or \cmd{SYSTEM} to return to the shell. \cmd{RUN} compiles and executes the stored program. \cmd{RUN n} starts at the requested line number.
+The program prints once and returns to the BASIC prompt. Use \cmd{LIST} to display it, \cmd{NEW} to clear it, and \cmd{BYE} or \cmd{SYSTEM} to return to the shell. \cmd{RUN} compiles and executes the stored program. \cmd{RUN n} starts at the requested line number.
 
 A source file can be supplied on standard input:
 

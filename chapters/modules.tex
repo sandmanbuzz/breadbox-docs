@@ -46,7 +46,7 @@ Some modules are owned by the subsystem that needs them. The CBM DOS driver is l
 
 The \cmd{d81} module must be loaded before a 1581 c64fs volume is mounted or formatted. Keep it loaded until the 1581 volume has been unmounted. The \cmd{fast} module installs hooks in the block-transfer path for eligible c64fs 1541 drives; unloading it restores the normal path. Ordinary CBM DOS access continues through the standard path.
 
-The \cmd{eject} module is loaded by the \cmd{eject} command and remains active while the boot disk is out. Its finaliser refuses an unload while the disk is ejected; after \cmd{reattach}, the module can be unloaded normally. The experimental \cmd{1581} acceleration module is a \cmd{LAB=1} build feature and is not part of the standard 0.2 image. It is distinct from the standard \cmd{d81} geometry module.
+The \cmd{eject} module is loaded by the \cmd{eject} command and remains active while the boot disk is out. Its finaliser refuses an unload while the disk is ejected; after \cmd{reattach}, the module can be unloaded normally. The 0.2 1581 facility is the \cmd{d81} geometry module: it provides c64fs data-volume support, not an accelerated 1581 transfer path.
 
 \section{The 80-column console}
 

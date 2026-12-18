@@ -72,7 +72,6 @@ The product Makefile exposes a small number of build options that affect the ima
   \item[\cmd{JIFFY=1}] Default. Includes the JiffyDOS byte-transfer routines and the optional \cmd{fast} 1541 module. Setting \cmd{JIFFY=0} removes those routines and the module.
   \item[\cmd{CACHE=1}] Default. Starts with the REU boot-drive block cache enabled when a suitable REU is present. \cmd{CACHE=0} builds a kernel whose REU cache remains off until \cmd{cache on} is issued.
   \item[\cmd{NBUF=6}] Default. Sets the number of filesystem block buffers in the write-back cache. The 0.2 default is six 256-byte buffers.
-  \item[\cmd{LAB=1}] Optional. Includes lab-only experimental modules such as the 1581 acceleration module; these are not part of the standard 0.2 image.
 \end{description}
 
 These are build-time settings, not shell environment variables. They do not change the user-facing commands. A kernel built without JiffyDOS routines cannot load the \cmd{fast} module; a build with the REU cache disabled can still use \path{/tmp} when REU memory is available, but cannot use the single-drive eject workflow until the cache is enabled and available.

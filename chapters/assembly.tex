@@ -24,15 +24,23 @@ The assembler reports the output file, the number of bytes stored, and the numbe
 
 The language is case-insensitive. A label is written with a trailing colon; a name can be assigned an expression; and a semicolon begins a comment outside a quoted string.
 
-This is a syntax fragment showing labels, low/high-byte expressions, a system-call symbol, and BSS reservation; it is not a complete process entry point. A complete runnable example appears in \Cref{ch:projects}.
+This is a syntax fragment showing labels, low/high-byte expressions, a correctly prepared \cmd{SYS\_WRITE} call, and BSS reservation. It is a subroutine fragment, not a complete process entry point; the caller must check the carry flag and errno on return. A complete runnable example appears in \Cref{ch:projects}.
 
 \begin{lstlisting}
-start:  lda #<message
-        ldx #>message
+write_message:
+        lda #<message
+        sta r0
+        lda #>message
+        sta r0+1
+        lda #<length
+        sta r1
+        lda #>length
+        sta r1+1
+        lda #1
         jsr SYS_WRITE
         rts
 
-message: .byte "hello", 13, 0
+message: .byte "hello", 13
 length = * - message
 buffer:  .res 256
 \end{lstlisting}
