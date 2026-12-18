@@ -19,8 +19,8 @@ The central distinction is between a \emph{path} and the \emph{volume} behind it
 
 Breadbox uses an internal device table. In ordinary use, you work with drive numbers and mount points rather than internal device numbers:
 
-\begin{center}
-\begin{tabular}{lll}
+\noindent
+\begin{tabularx}{0.97\textwidth}{@{}lXl@{}}
 \toprule
 \textbf{Device} & \textbf{What it represents} & \textbf{Usual place}\\
 \midrule
@@ -30,8 +30,7 @@ Breadbox uses an internal device table. In ordinary use, you work with drive num
 3 & Drive 10 & Chosen mount point\\
 4 & Drive 11 & Chosen mount point\\
 \bottomrule
-\end{tabular}
-\end{center}
+\end{tabularx}
 
 The boot disk is mounted at \path{/} automatically. The device is the one selected by the DOS bootstrap; device 8 is the usual C64 convention, not a fixed property of the kernel. A development or test setup may boot from another device. With a supported REU, Breadbox normally provides a temporary filesystem at \path{/tmp}. Drives 9, 10, and 11 can hold additional disks. The mount table has room for four active mounts in total, including \path{/tmp}.
 
@@ -197,7 +196,7 @@ With a JiffyDOS drive ROM, Breadbox 0.2 uses the JiffyDOS byte-transfer protocol
 mod load /lib/km/fast
 \end{lstlisting}
 
-It does not accelerate CBM DOS volumes. The recorded results depend on the drive and ROM: on a physical 1541, the fast module was faster than the standard protocol for reads and writes in the recorded test; on a C64 Ultimate's emulated 1541 with a JiffyDOS drive ROM, reads were 18--25 percent faster but writes about 5 percent slower than plain JiffyDOS; with a stock 1541 ROM, emulation measurements showed about 1.4--1.7 times standard-protocol speed. These are configuration-specific measurements, not a promise that every drive or operation will be faster.
+It does not accelerate CBM DOS volumes. The recorded results depend on the drive and ROM: on a physical 1541, the fast module was faster than the standard protocol for reads and writes in the recorded test; on a C64 Ultimate's emulated 1541 with a JiffyDOS drive ROM, reads were 18--25 percent faster but writes about 5 percent slower than plain JiffyDOS; with a stock 1541 ROM, emulation-only measurements showed about 1.4--1.7 times standard-protocol speed. These are configuration-specific measurements, not a promise that every drive or operation will be faster.
 
 \begin{caution}[Physical JiffyDOS 1541 write limitation]
 Formatting or writing a disk on a real 1541 fitted with a JiffyDOS ROM can fail with an I/O error; reads were not seen to fail. A retry may succeed, but inspect the resulting copy before relying on it. A drive emulated by a C64 Ultimate is not affected by this reported issue. On an Ultimate, format and write using its emulated drive instead.

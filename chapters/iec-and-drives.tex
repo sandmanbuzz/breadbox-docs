@@ -14,6 +14,7 @@ Breadbox uses the Commodore serial IEC bus to communicate with disk drives. The 
 
 The usual device assignments are:
 
+\noindent
 \begin{tabularx}{\textwidth}{@{}p{0.32\textwidth}X@{}}
 \toprule
 Drive number & Role in the standard setup \\
@@ -39,7 +40,7 @@ If the connected drive has a JiffyDOS drive ROM, Breadbox 0.2 can use the JiffyD
 
 The fast module requires a kernel built with \cmd{JIFFY=1}. On such a build, \cmd{mod load /lib/km/fast} enables a drive-side block-transfer path for c64fs on a 1541. It does not accelerate CBM DOS volumes and it is not a general-purpose replacement for the filesystem or device layers.
 
-Recorded 0.2 measurements vary by drive and configuration. On a physical 1541, the fast module was faster than the standard protocol for both reads and writes in the recorded test. On a C64 Ultimate's emulated 1541 with a JiffyDOS drive ROM, reads were 18--25 percent faster while writes were about 5 percent slower than plain JiffyDOS. With a stock 1541 ROM, emulation measurements showed about 1.4--1.7 times the standard-protocol speed. These results are observations for those configurations, not a guarantee for every drive or disk.
+Recorded 0.2 measurements vary by drive and configuration. On a physical 1541, the fast module was faster than the standard protocol for both reads and writes in the recorded test. On a C64 Ultimate's emulated 1541 with a JiffyDOS drive ROM, reads were 18--25 percent faster while writes were about 5 percent slower than plain JiffyDOS. With a stock 1541 ROM, emulation-only measurements showed about 1.4--1.7 times the standard-protocol speed. These results are observations for those configurations, not a guarantee for every drive or disk.
 
 \begin{caution}[Known physical JiffyDOS write limitation]
 Formatting or writing a disk on a real 1541 fitted with the JiffyDOS ROM can fail with an I/O error. Reads were not seen to fail. A retry may succeed, but inspect the resulting copy afterwards. A drive emulated by a C64 Ultimate is not affected by this reported issue; on an Ultimate, format and write using its emulated drive instead.

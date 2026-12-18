@@ -84,6 +84,7 @@ Try a different search word. Add \cmd{tee /home/report} before \cmd{wc} to keep 
 
 These commands report live state rather than fixed information:
 
+\noindent
 \begin{description}
   \item[\cmd{ps}] List processes and their process IDs.
   \item[\cmd{free}] Report memory usage and available process memory.
@@ -92,12 +93,12 @@ These commands report live state rather than fixed information:
   \item[\cmd{date} \textit{[time]}] Display the time-of-day clock, or set it with \cmd{hh:mm[:ss]}.
   \item[\cmd{uname}] Print the system name.
   \item[\cmd{version}] Print the Breadbox version.
-  \item[\cmd{sleep} \textit{seconds}] Wait for the requested number of seconds.
+  \item[\cmd{sleep}] Wait for the number of seconds supplied as its argument.
   \item[\cmd{clear}] Clear the display.
-  \item[\cmd{count}] Print an increasing count once per second, indefinitely.
+  \item[\cmd{count}] Print a count that increments once per second until interrupted.
 \end{description}
 
-Use \cmd{ps} when you need process IDs, \cmd{free} when memory is the question, and \cmd{df} when filesystem space is the question. They describe different resources. For process control, \cmd{jobs} is a shell built-in that reports background children known to that shell, while \cmd{ps} reports the system process table. \cmd{kill} is available both as a shell built-in and as an executable; its general form is \cmd{kill [-signal] pid...}. The built-in can still signal a process when there is no free slot to start another executable. See \Cref{ch:processes} for scheduling, signals, and the shared process limit.
+Use \cmd{ps} when you need process IDs, \cmd{free} when memory is the question, and \cmd{df} when filesystem space is the question. They describe different resources. For process control, \cmd{jobs} is a shell built-in that reports background children known to that shell, while \cmd{ps} reports the system process table. \cmd{kill} is available both as a shell built-in and as an executable; follow it with an optional signal and one or more process IDs. The built-in can still signal a process when there is no free slot to start another executable. See \Cref{ch:processes} for scheduling, signals, and the shared process limit.
 
 \section{Interactive programs}
 

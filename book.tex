@@ -16,7 +16,10 @@
 \begin{document}
 \makeatother
 \frontmatter
+% The titlepage environment resets the roman page counter; omit its duplicate PDF anchor.
+\hypersetup{pageanchor=false}
 \input{frontmatter/title}
+\hypersetup{pageanchor=true}
 \input{frontmatter/preface}
 \tableofcontents
 

@@ -5,7 +5,6 @@
 \index{STOCK 1541}
 \index{REU}
 \index{C64 Ultimate}
-\index{PAL and NTSC}
 
 Breadbox 0.2 is designed around the Commodore 64 and a 1541-compatible disk drive. Optional hardware adds capabilities, but the baseline remains a STOCK C64 and STOCK 1541. This chapter separates what is required to run the system from what is required for particular features.
 
@@ -53,10 +52,6 @@ A standard 1541 is the baseline drive. A drive with JiffyDOS can use the JiffyDO
 A real 1541 fitted with a JiffyDOS ROM has a known 0.2 write/format limitation: those operations can return an I/O error. Reads were not seen to fail. A retry may succeed, but verify the result. On a C64 Ultimate, use the emulated drive for formatting and writing.
 
 The 1581 is supported for c64fs data volumes through \cmd{d81}. Load the module before mounting or formatting, and use a secondary drive number 9, 10, or 11. It is not bootable. The 1571 has been exercised in emulation only; the manual makes no claim of physical 1571 support.
-
-\section{PAL and NTSC}
-
-The 0.2 user interface does not provide a separate PAL/NTSC feature matrix. The system's core commands and filesystem contract are described without assuming a particular video standard. Where timing or display performance is discussed, the actual hardware and drive configuration matter; do not infer a separate regional feature set from a timing observation.
 
 \section{Choosing a setup}
 

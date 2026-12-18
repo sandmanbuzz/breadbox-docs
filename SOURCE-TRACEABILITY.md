@@ -6,7 +6,7 @@ This is the editorial evidence map for the Breadbox 0.2 manual. It records the i
 
 **Manual branch:** local `sandmanbuzz/breadbox-docs`, branch `c/book-foundation`. GitHub `origin` is a public-facing mirror, not the source of record. No push or PR is part of this drafting pass.
 
-**Working-tree note:** at inspection, product `main` contained unrelated pre-existing edits in `tools/hw/README.md` and `tools/hw/nibcopy.py`; they were not touched. All product claims below were checked against the immutable `v0.2` tag unless marked owner-confirmed.
+**Working-tree note:** an earlier inspection found unrelated edits in product `main` (`tools/hw/README.md` and `tools/hw/nibcopy.py`); they were not touched. At the later 11:47 Pacific check, product `main` was clean at `b3e15d6`. All product claims below were checked against the immutable `v0.2` tag unless marked owner-confirmed.
 
 ## Evidence rules
 
@@ -19,7 +19,7 @@ This is the editorial evidence map for the Breadbox 0.2 manual. It records the i
 
 The v0.2 annotated tag says the VICE suite passed 184/184 across stock and JiffyDOS ROM configurations. Its annotation says 1049 host tests passed, while the peeled commit subject records 1047/1049 with two `test_land` failures caused by locked signing and asks for a rerun after unlock. This manual makes no claim that the host suite was fully green; the discrepancy is retained here for release-evidence follow-up.
 
-**Documentation build (2026-12-18):** `make clean && make pdf` completed successfully from this working tree. The resulting `build/book.pdf` is a 119-page A4 PDF (448,861 bytes) with table of contents, glossary, index, and bibliography. The final log contains no unresolved references/citations or empty bibliography. Six 13.14 pt overfull-box warnings remain at table/list boundaries; visual inspection is pending. Eleven test paths cited in this ledger were checked for existence at the immutable `v0.2` tag; all eleven are present.
+**Documentation build (2026-12-18, 12:23 Pacific):** A clean `make clean && make pdf` passed at 12:20; the final incremental `make pdf` after the 12:23 command-description clarifications also passed, producing a 120-page A4 PDF (457,087 bytes) with 244 PDF outline entries and nine embedded fonts. The PDF includes a table of contents, glossary, index, and bibliography. The final log contains no unresolved references/citations, multiply defined labels, or empty bibliography. Four of the six original 13.14 pt overfull-box warnings were eliminated with narrow list/table adjustments. Two remain at `chapters/programs-and-tools.tex:96–97` (PDF p33) and `chapters/disks-and-storage.tex:32–33` (p44). Pages 33 and 44 were rendered at 700 px and visually inspected: the command list and device table remain within the text block, with no visible clipping, collision, or page-edge overflow. The two warnings are retained as nonfatal TeX diagnostics, not silently waived. The Appendix E list is kept together with `needspace`, including the `src/kernel/file.s` attribution that was previously split across a page break. The PDF was text-extracted and the object-level licensing entries, including upstream-derived tests and the PLASMA interpreter/interface/fixture, were checked in the rendered output. All test paths cited in this ledger were checked for existence at the immutable `v0.2` tag.
 
 ## Editorial decisions for this edition
 
@@ -30,7 +30,7 @@ The v0.2 annotated tag says the VICE suite passed 184/184 across stock and Jiffy
 | UCI v2 is not part of the contract | **Not included.** It is planned but not yet designed; no networking or other v2 capability is promised. |
 | fast v2 is not part of the contract | **Not included.** The manual documents only the 0.2 `fast` module and its actual requirements/measurements. The planned fast v2 is a later substantial storage revision. |
 | BASICv3 is not part of the contract | **Not included.** The manual documents 0.2's compiled `bas` dialect and the retained legacy `basic` interpreter. |
-| PAL/NTSC feature differences are not invented | **Not included.** The manual notes no unimplemented PAL/NTSC behavior or compatibility matrix. |
+| PAL/NTSC feature differences are not invented | **Not included.** No PAL/NTSC behavior or compatibility matrix is claimed; the user-facing manual has no PAL/NTSC section. |
 | The root/boot device is not fixed at drive 8 | **Owner-confirmed.** The DOS bootstrap's current device becomes the boot device and is mounted at `/`; 8 is the usual convention, not a kernel invariant. Development/test setups may boot from 9. Old comments in eject/reattach sources use drive 8 as an example and are not the product contract. |
 | Formatting protects the current boot device | The command accepts secondary drive numbers 9–11; the kernel's raw disk-I/O path refuses the currently mounted boot device and any mounted drive. The manual describes the dynamic current boot device, not a hard-coded drive-8 rule. |
 | Media-swap checks do not guarantee disk identity | **Owner-confirmed.** The reattach label/build checks are not guaranteed unique. The primary safety rule is to unmount the temporary volume before physical removal; a mounted volume can direct later writes to the replacement disk. |
@@ -65,7 +65,7 @@ The v0.2 annotated tag says the VICE suite passed 184/184 across stock and Jiffy
 | Configuration Reference | `rootfs/etc/{help,motd,passwd}`, `src/bin/theme.s`, `tools/mkimage.py`, `src/bin/{init,theme,passwd}.s`, `src/mod/con80.s`, `Makefile`, `mk/` | Shipped system files, account layout, theme/con80 startup settings, and build-time `JIFFY`, `CACHE`, and `NBUF` options. |
 | Error Reference | `include/breadbin.inc`, `src/kernel/{file.s,fs.s,proc.s,exec.s,blk.s}`, `src/mod/` | Defined errno values and common failure paths. Error descriptions are tied to the 0.2 interface, not a claim of full POSIX errno compatibility. |
 | File and Disk Formats | `src/kernel/fs.s`, `src/kernel/blk.s`, `tools/mkimage.py`, `tools/cx.py`, `src/pc/bas.c`, `src/pc/brun.c`, `src/pc/inc/rt.c`, `include/breadbin.inc` | c64fs format 2, CBM DOS, D64/D81, CX 1/2/3, `.bx`, and source/build formats. |
-| Credits and Licensing | `LICENSE`, source file headers, `tools/mkimage.py`, `tools/vicetest.py`, upstream Breadbin repository, `src/mod/con80.s` font notice | Object-specific source attribution and license boundaries. The Novaterm font is credited without inventing a separate license. |
+| Credits and Licensing | `LICENSE`, source file headers, `tools/mkimage.py`, `tools/test_edit.py`, `tools/vicetest.py`, upstream Breadbin repository, `src/mod/con80.font` notice | Object-specific source attribution and license boundaries. The Novaterm font is credited without inventing a separate license. |
 | Glossary and References | Terms are defined from the chapters above; bibliography points to the 0.2 release, upstream Breadbin, Commodore manuals, and VICE documentation. | Editorial reference aids; not independent implementation evidence. |
 
 ## Recheck before publication
