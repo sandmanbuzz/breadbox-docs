@@ -1,0 +1,19 @@
+note 40,40 "Who gets the fast path"
+box 330,80,540,150
+note 380,140 "a 1541 as device 8,"
+note 380,180 "alone on the bus?"
+arrow 450,240 -> 240,380
+arrow 750,240 -> 960,380
+note 300,320 "yes"
+note 870,320 "no"
+box 40,390,420,130
+note 70,450 "fast LOAD and SAVE"
+note 70,488 "(MAISEYLOAD)"
+box 700,390,490,360
+note 730,450 "the KERNAL's own LOAD and SAVE"
+note 730,500 "a 1571 or a 1581"
+note 730,540 "more devices on the bus"
+note 730,580 "a Drean (PAL-N) C64"
+note 730,630 "nothing breaks: just not fast"
+note 730,680 "other devices: untested, but"
+note 730,715 "likely to do the same"

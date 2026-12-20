@@ -1,0 +1,423 @@
+% MAISEYLOAD / TCM — cartridge booklet
+% Working layout proof. Evidence and art-use permissions are confirmed; independent review and physical colour proof remain.
+\documentclass[10pt,oneside]{article}
+\usepackage[a5paper,top=14mm,bottom=15mm,left=15mm,right=15mm]{geometry}
+\usepackage{fontspec}
+\usepackage{microtype}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{graphicx}
+\usepackage{eso-pic}
+\usepackage{ifthen}
+\setmainfont{IBM Plex Sans}
+\setsansfont{IBM Plex Sans}
+\setmonofont{IBM Plex Mono}
+\definecolor{Ink}{HTML}{17142E}
+\definecolor{Paper}{HTML}{F4F1E8}
+\definecolor{Signal}{HTML}{6C5EB5}
+\definecolor{Teal}{HTML}{352879}
+\definecolor{Mist}{HTML}{E7E2F2}
+\definecolor{Gold}{HTML}{8A6A3A}
+\definecolor{Night}{HTML}{1F1A4A}
+\definecolor{Listing}{HTML}{352879}
+\definecolor{Light}{HTML}{C8C0F0}
+\definecolor{LED}{HTML}{D0402A}
+\pagecolor{Paper}
+\color{Ink}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\setlist[itemize]{leftmargin=1.25em,itemsep=2pt,topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em,itemsep=4pt,topsep=4pt}
+\setlength{\headheight}{12pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\sffamily\bfseries\scriptsize MAISEYLOAD / TCM}
+\fancyhead[R]{\sffamily\scriptsize TROTTING CAT MANOR}
+\fancyfoot[C]{\sffamily\scriptsize\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+\hypersetup{colorlinks=true,linkcolor=Signal,urlcolor=Teal,pdfauthor={Trotting Cat Manor},pdftitle={MAISEYLOAD / TCM — Manual},pdfsubject={Commodore 64 fast KERNAL LOAD and SAVE utility manual},pdfkeywords={Commodore 64, C64, 1541, KERNAL, fastloader, fastsaver, MAISEYLOAD, Trotting Cat Manor}}
+
+\newcommand{\smallcaps}[1]{{\sffamily\bfseries\fontsize{7}{8}\selectfont\MakeUppercase{#1}}}
+
+\newcommand{\titleface}[1]{{\sffamily\bfseries\fontsize{28}{28}\selectfont #1}}
+
+\newcommand{\sect}[1]{{\vspace{2mm}{\sffamily\bfseries\fontsize{19}{21}\selectfont\color{Signal}#1}\par\vspace{2mm}}}
+
+\newcommand{\subsect}[1]{{\vspace{2mm}{\sffamily\bfseries\fontsize{11}{13}\selectfont #1}\par}}
+
+\newcommand{\cmd}[1]{\colorbox{Ink}{\textcolor{Paper}{\ttfamily\bfseries\strut\ #1\ }}}
+
+\newcommand{\key}[1]{\tikz[baseline=(n.base)]
+\node[draw=Ink,fill=Paper,rounded corners=1pt,inner xsep=3pt,inner ysep=1pt,font=\sffamily\bfseries\scriptsize] (n) {#1};}
+
+\newcommand{\rulemark}{\textcolor{Signal}{\rule{\linewidth}{1.2pt}}}
+
+\newcommand{\callout}[2]{\vspace{2mm}
+\noindent\colorbox{Mist}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{\smallcaps{#1}\par #2}}\vspace{2mm}}
+
+\newcommand{\warning}[2]{\vspace{2mm}
+\noindent\colorbox{LED}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{\color{white}\smallcaps{#1}\par #2}}\vspace{2mm}}
+
+\newcommand{\draftbox}[1]{\vspace{2mm}
+\noindent\colorbox{Gold}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{\smallcaps{PRODUCTION HOLD}\par #1}}\vspace{2mm}}
+
+\newcommand{\pageend}{\vfill\clearpage}
+
+\newcommand{\pagehead}[2]{\smallcaps{#1}\par\sect{#2}}
+
+\begin{document}
+% 1 — COVER
+\thispagestyle{empty}
+\AddToShipoutPictureBG*{\AtPageLowerLeft{\includegraphics[width=\paperwidth,height=\paperheight]{art/cover-final-a5.pdf}}}
+
+\null\clearpage
+\ClearShipoutPictureBG
+% 2 — INSIDE FRONT COVER. The dedication is owner-held text, kept out of the
+% repository: it builds only with `make DEDICATION=1` and an untracked
+% private/dedication.tex. Otherwise this page is blank, keeping 24 pages.
+\thispagestyle{empty}\pagecolor{Paper}\color{Ink}
+\ifdefined\withdedication\input{private/dedication.tex}\else\null\fi
+\pageend
+% 3 — WELCOME
+\pagehead{01 / INTRODUCTION}{STOCK C64, STOCK 1541.}
+MAISEYLOAD replaces the C64's ordinary KERNAL LOAD and SAVE paths with a resident fast path for a 1541. Install it once, then keep using the files and commands you already know.
+
+No cartridge. No special cable. No replacement ROM. No special file format. Your programs stay ordinary CBM DOS files.
+
+\begin{center}\includegraphics[width=.82\linewidth]{art/art-chick/out/motif-drive.pdf}\end{center}
+\callout{THE SHORT VERSION}{Put the release disk in drive 8. Type \cmd{LOAD"*",8,1}, press \key{RETURN}, then type \cmd{RUN}. That's the whole installation.}
+The fast path is for a 1541 at device 8, alone on the IEC bus. If the setup does not match, MAISEYLOAD steps aside and the KERNAL handles the request.
+\pageend
+% 4 — AT A GLANCE
+\pagehead{02 / QUICK REFERENCE}{Three things to know.}
+\subsect{1. Install}
+\cmd{LOAD"*",8,1} \quad then \quad \cmd{RUN}
+
+The first file is a small boot stage. It brings in the resident hook and installs it.
+
+\subsect{2. Work normally}
+After installation, LOAD and SAVE calls to device 8 use the fast path. BASIC and programs that call the KERNAL do not need a new file format.
+
+\subsect{3. Turn it off}
+Press \key{RUN/STOP}+\key{RESTORE}. To put it back, load the first file and RUN it again.
+
+\begin{center}
+\begin{tikzpicture}[node distance=5mm, every node/.style={draw=Ink,rounded corners=2pt,minimum width=29mm,minimum height=11mm,align=center,font=\sffamily\bfseries\small}]
+
+\node[fill=Light] (a) {LOAD + RUN};
+
+\node[fill=Listing,text=Light,right=of a] (b) {HOOK INSTALLED};
+
+\node[fill=Light,right=of b] (c) {FAST LOAD / SAVE};
+\draw[-stealth,line width=1.2pt,color=Signal] (a)--(b);
+\draw[-stealth,line width=1.2pt,color=Signal] (b)--(c);
+\end{tikzpicture}
+\end{center}
+\callout{ONE PRG TO INSTALL / NO SPECIAL FILES}{Load the first PRG. Your files remain ordinary CBM DOS files; no conversion or special format is needed.}
+
+\callout{REMEMBER}{A directory request is deliberately handled by the normal KERNAL path. Safe and familiar beats fast for a directory listing.}
+\pageend
+% 5 — QUICK START
+\pagehead{03 / FIRST RUN}{Start here.}
+\begin{enumerate}
+\item Connect one 1541 as device 8. It must be the only device answering on the IEC bus.
+\item Insert the MAISEYLOAD release disk.
+\item At the BASIC prompt, enter \cmd{LOAD"*",8,1}.
+\item Press \key{RETURN}. When READY returns, enter \cmd{RUN}.
+\item When READY returns again, the hook is installed.
+\end{enumerate}
+\includegraphics[width=\textwidth]{art/smudge/02-what-load-does.pdf}
+\callout{FAST-PATH CONDITIONS}{A 1541 at device 8, alone on the bus. A directory request (\cmd{"\$"}) remains on the safe KERNAL path.}
+\callout{IF IT DOES NOT INSTALL}{If the boot stage cannot validate the hook transfer, it falls back to an ordinary KERNAL LOAD by filename. If the hook file is missing, BASIC reports \cmd{?FILE NOT FOUND ERROR}; check the release disk and filename.}
+\pageend
+% 6 — INSTALL FLOW
+\pagehead{04 / THE RELEASE DISK}{Choose your route.}
+\includegraphics[width=\textwidth]{art/smudge/01-three-files.pdf}
+
+\subsect{The three loader PRGs}
+\begin{itemize}
+\item \cmd{MAISEYLOAD/TCM} — the first PRG and normal boot stage.
+\item \cmd{MAISEYLOAD/HOOK} — the same loader as one plain PRG; quicker with a JiffyDOS C64 and drive.
+\item \cmd{MANXLOAD/TCM} — the screen-on LOAD build; SAVE still blanks the display.
+\end{itemize}
+The disk also carries \cmd{README}, a fourth PRG that types the manual, and \cmd{README}\allowbreak\ \cmd{TEXT}, the sequential text file.
+
+For the ordinary install, load the first loader PRG and RUN.
+\pageend
+% 7 — LOAD
+\pagehead{05 / EVERYDAY LOAD}{Keep using LOAD.}
+You do not have to convert programs or prepare special copies. Once the hook is installed, ordinary KERNAL LOAD calls to device 8 take the fast path.
+
+\subsect{From BASIC}
+Use the file name and device number you normally use. The familiar first-file command remains:
+\cmd{LOAD"*",8,1}
+
+\subsect{From a program}
+Programs that call the standard KERNAL LOAD entry point benefit without needing to know about MAISEYLOAD.
+
+\callout{JIFFYDOS USERS}{The disk also contains \cmd{MAISEYLOAD/HOOK} as a plain PRG. On a JiffyDOS C64 and drive, enter \cmd{LOAD"MAISEYLOAD/HOOK",8,1}, then \cmd{RUN}. It is the same loader and is quicker in that setup.}
+
+\callout{A USEFUL DISTINCTION}{The boot stage is the first file on the release disk. After installation, \cmd{LOAD"*",8,1} still means the first file on whichever disk is in the drive. It does not mean “reload the hook” on every disk.}
+\pageend
+% 8 — SAVE
+\pagehead{06 / EVERYDAY SAVE}{SAVE is fast, too.}
+MAISEYLOAD replaces both LOAD and SAVE for the supported drive setup. Your program can continue to use the KERNAL's normal SAVE call; the file remains a normal CBM DOS file.
+
+\begin{center}\includegraphics[width=.68\linewidth]{art/art-chick/out/motif-drive.pdf}\end{center}
+\warning{ONE IMPORTANT HABIT}{The fast SAVE path does not read the file back after writing it. If the contents matter, VERIFY the file. A fast write is not a substitute for checking the result.}
+The screen blanks while SAVE is in progress. Interrupts and music pause until the transfer is done. Let the operation finish; do not treat the temporary silence as a crash.
+\pageend
+% 9 — DIRECTORY
+\pagehead{07 / FILES AND DIRECTORIES}{Ordinary files. Sensible directory listings.}
+Files stay in the format the 1541 already understands. There is nothing to encode, decode, convert, or rename before using MAISEYLOAD.
+
+A directory request is intentionally not sent through the fast data path. Use the usual BASIC sequence:
+\cmd{LOAD"\$",8} \quad then \quad \cmd{LIST}
+
+The directory is read by the KERNAL's normal path. It may be slower than a fast program LOAD; that is deliberate.
+
+\callout{NO SPECIAL DISK FORMAT}{Your disks remain ordinary CBM DOS disks. MAISEYLOAD changes the transfer path, not the way your files are stored.}
+\pageend
+% 10 — SCREEN ON
+\pagehead{08 / THE MANX BUILD}{Keep the picture.}
+The release disk also contains \cmd{MANXLOAD/TCM}, the screen-on build.
+
+Load it with the KERNAL:
+\cmd{LOAD"MANXLOAD/TCM",8,1}
+then \cmd{RUN}.
+
+It is the same loader family, but leaves the screen visible during LOAD. The display costs transfer time: badlines and sprites take cycles that the blanked build can use for data.
+
+\warning{SAVE STILL BLANKS}{The screen-on build still blanks the display during SAVE. It is not a screen-on SAVE mode.}
+\begin{center}
+\begin{tikzpicture}[every node/.style={draw=Ink,rounded corners=2pt,minimum width=48mm,minimum height=17mm,align=center,font=\sffamily\bfseries\small}]
+\node[fill=Listing,text=Light] (a) {MAISEYLOAD/TCM + HOOK\\LOAD + SAVE\\SCREEN BLANKS};
+\node[fill=Light,right=7mm of a] (b) {MANXLOAD/TCM\\LOAD: SCREEN ON\\SAVE: SCREEN BLANKS};
+\end{tikzpicture}
+\end{center}
+\pageend
+% 11 — OFF / ON
+\pagehead{09 / CONTROL}{Take it out. Put it back.}
+\subsect{Turn MAISEYLOAD off}
+Press \key{RUN/STOP}+\key{RESTORE}. The resident hook is removed from the active LOAD/SAVE path.
+
+\subsect{Install it again}
+With the release disk in the drive, enter:
+\cmd{LOAD"*",8,1}
+then \cmd{RUN}.
+
+\callout{WHEN TO REINSTALL}{If another program uses the memory occupied by the hook, it can overwrite the resident code. After running such a program, use RUN/STOP-RESTORE (or reset the machine), then load and RUN the installer again.}
+\pageend
+% 12 — TRANSFER BEHAVIOUR
+\pagehead{10 / DURING A TRANSFER}{A little quiet is normal.}
+\cmd{MAISEYLOAD/TCM} and \cmd{MAISEYLOAD/HOOK} blank the screen during LOAD and SAVE. They also run with interrupts disabled during the critical transfer, so music and interrupt-driven activity pause until the operation completes.
+
+That is not a fault indication. The machine is concentrating on the disk.
+
+\begin{center}
+\begin{tikzpicture}
+\draw[Ink,line width=1pt,rounded corners=2pt] (0,0) rectangle (10.8,2.3);
+\fill[Ink] (.25,.25) rectangle (10.55,2.05);
+
+\node[color=Paper,font=\sffamily\bfseries\large] at (5.4,1.35) {TRANSFER IN PROGRESS};
+
+\node[color=Signal,font=\sffamily\bfseries\small] at (5.4,.75) {SCREEN BLANKED / IRQs PAUSED};
+\end{tikzpicture}
+\end{center}
+\cmd{MANXLOAD/TCM} keeps the screen on during LOAD, at a lower speed. It still blanks during SAVE.
+\pageend
+% 13 — DRIVE SETUP
+\pagehead{11 / THE DRIVE}{One 1541. Device 8. Alone.}
+\begin{center}\includegraphics[width=.82\linewidth]{art/art-chick/out/motif-drive.pdf}\end{center}
+For the fast path, use a 1541 as device 8, with no other device answering on the IEC bus.
+
+On each LOAD, the resident hook checks the drive identity and IEC bus. If another device answers, or the drive is not the supported 1541, it declines and the KERNAL's own LOAD/SAVE path is used.
+
+\callout{BEFORE YOU START}{If you have a second drive or printer connected, disconnect it for the fast path. You can reconnect it later; the loader will then step aside rather than trying the unsupported fast transfer.}
+\pageend
+% 14 — COMPATIBILITY
+\pagehead{12 / COMPATIBILITY}{Know which path you are on.}
+\includegraphics[width=\textwidth]{art/smudge/03-who-gets-fast.pdf}
+
+The fast path is a 1541 at device 8, alone on the bus. On a 1571 or 1581, or with a second drive or printer on the bus, the hook uses the KERNAL's own LOAD and SAVE. Other IEC devices are untested; the release notes expect the same fallback, so do not rely on the fast path.
+
+\callout{TESTED}{VICE in PAL and NTSC with stock and JiffyDOS ROMs, plus a C64 Ultimate connected to a physical 1541. The record run's exact setup is given on the performance pages.}
+\pageend
+% 15 — SAVE SAFETY
+\pagehead{13 / SAVE SAFETY}{Let the write finish.}
+A SAVE is not read back by the hook. If a file is important, VERIFY it after saving.
+
+\subsect{If a SAVE is interrupted}
+Pressing RUN/STOP during a SAVE can leave the file unclosed. The release instructions give this DOS validate command:
+
+\begin{center}\colorbox{Ink}{\textcolor{Paper}{\ttfamily\small OPEN15,8,15,"V":CLOSE15}}\end{center}
+
+Run it before relying on the disk. It asks the 1541 DOS to validate the disk and close out the interrupted file state.
+
+\warning{VALIDATE BEFORE REUSE}{After an interrupted SAVE, run the DOS validate command before relying on the disk.}
+\pageend
+% 16 — MEMORY
+\pagehead{14 / MEMORY}{Where the hook lives.}
+\includegraphics[width=\textwidth]{art/smudge/05-memory.pdf}
+
+The resident hook occupies three ranges. A program that uses any of them can overwrite the hook.
+\begin{itemize}
+\item \cmd{\$D000-\$FFFF}
+\item \cmd{\$02A7-\$02FF}
+\item \cmd{\$0334-\$033B}
+\end{itemize}
+
+Separately, the installer uses \cmd{\$C000-\$C0F1} as temporary scratch. Install MAISEYLOAD before loading a program that lives at that address range.
+
+After running such a program, press RUN/STOP-RESTORE (or reset), then load and RUN MAISEYLOAD again.
+
+\callout{PRACTICAL RULE}{If a program takes over low memory, ROM-underlay RAM, or the relevant KERNAL vectors, reinstall MAISEYLOAD before expecting the fast path to work.}
+\pageend
+% 17 — TROUBLESHOOTING
+\pagehead{15 / TROUBLESHOOTING}{If it is not fast.}
+\subsect{The file loads, but at ordinary speed.}
+Check the drive: is it a 1541, set to device 8, and alone on the IEC bus? A second drive or printer makes the hook decline.
+
+\subsect{The installer returns to BASIC with an error.}
+Read the BASIC error. If the hook file is missing during the KERNAL fallback, BASIC reports \cmd{?FILE NOT FOUND ERROR}. Check that the release disk and hook file are present and readable.
+
+\subsect{It worked, then stopped.}
+A program may have overwritten the resident memory. Use RUN/STOP-RESTORE (or reset), then reinstall.
+
+\subsect{The screen goes dark.}
+That is normal during LOAD and SAVE in these two builds:
+\begin{itemize}
+\item \cmd{MAISEYLOAD/TCM}
+\item \cmd{MAISEYLOAD/HOOK}
+\end{itemize}
+\cmd{MANXLOAD/TCM} leaves it on during LOAD, but still blanks during SAVE.
+
+\subsect{You have a Drean / PAL-N machine.}
+On a Drean PAL-N C64, the boot stage's own LOAD is still fast; the installer refuses to install the resident hook. Subsequent LOAD/SAVE use the machine's ordinary KERNAL path.
+\pageend
+% 18 — FAQ
+\pagehead{16 / QUESTIONS}{A few quick answers.}
+\subsect{Do I need a cartridge?}
+No. MAISEYLOAD is software loaded from disk.
+
+\subsect{Do I need to convert my files?}
+No. Files remain ordinary CBM DOS files.
+
+\subsect{Does it speed up every drive?}
+No. The fast path is for a 1541 at device 8, alone on the bus. Other configurations use the KERNAL path or are untested.
+
+\subsect{Does the screen stay on?}
+No. \cmd{MAISEYLOAD/TCM} and \cmd{MAISEYLOAD/HOOK} blank the screen during LOAD and SAVE. \cmd{MANXLOAD/TCM} leaves it on during LOAD, but is slower and still blanks during SAVE.
+
+\subsect{Does SAVE verify itself?}
+No. VERIFY important saves.
+
+\subsect{Can I leave it installed forever?}
+You can leave it installed until another program uses the memory it occupies. Then reset/disable and reinstall.
+\pageend
+% 19 — PERFORMANCE CLAIM
+\pagehead{17 / PERFORMANCE}{World-record KERNAL fastloader.}
+\includegraphics[width=\textwidth]{art/smudge/04-speed.pdf}
+
+The shipped v1.0 result is 21× the benchmark's 400 B/s KERNAL LOAD reference: 8,482 bytes per second. SAVE reached 2,997 bytes per second.
+
+This is a general-purpose KERNAL LOAD/SAVE path for ordinary CBM DOS files. Specialized loaders such as Transwarp can load faster, but require pre-encoded files and do not provide SAVE.
+
+\callout{LOAD AND SAVE}{The 21× figure is for LOAD only. SAVE is reported as 2,997 B/s; no SAVE multiplier is claimed.}
+\pageend
+% 20 — MEASUREMENT
+\pagehead{18 / THE MEASUREMENT}{The conditions behind the number.}
+DTB 1.1 transfers a 44,956-byte file occupying 177 blocks through the ordinary KERNAL LOAD and SAVE entry points. The no-hook KERNAL run took 112.5 seconds, about 400 B/s; the MAISEYLOAD run took 5.3 seconds at 8,482 B/s. The 21× figure compares those LOAD rates.
+
+\subsect{Record configuration}
+\begin{itemize}
+\item C64 Ultimate in its NTSC-50 system mode (PAL timing, NTSC video), with the stock C64 KERNAL.
+\item Physical 1541 with stock DOS ROM, set to device 8 and alone on the bus.
+\item Sony and Memorex disks; the slowest runs of the post-fix hardware series.
+\item Nine runs: LOAD 5.1–5.3 seconds; SAVE 14.6–15.0 seconds.
+\item Every completed run reported zero bad bytes.
+\end{itemize}
+
+\callout{READ THE CLAIM CORRECTLY}{The published SAVE result is 2,997 B/s. No SAVE multiplier is claimed. The quoted LOAD and SAVE rates are the slowest completed runs in the nine-run series, not the best-case peak.}
+\pageend
+% 21 — UNDER THE HOOD
+\pagehead{19 / UNDER THE HOOD}{Fast, but still familiar.}
+The boot stage is a short PRG loaded by the KERNAL. It requests the resident hook over a fast two-bit link. As each byte arrives, the boot stage updates an XOR accumulator; only after the last block has transferred does it compare the result with the expected checksum. A valid transfer jumps into the hook. A failed check falls back to an ordinary KERNAL LOAD by filename.
+
+The resident hook installs into the KERNAL LOAD and SAVE paths. On each LOAD it checks the drive identity and IEC bus; an unsupported drive or mixed bus returns to the KERNAL path. The installer has a separate PAL-N check and refuses to install on a Drean PAL-N C64.
+
+The fast path reads and writes ordinary CBM DOS files. The user does not need a new disk format or new file commands.
+\begin{center}
+\begin{tikzpicture}[node distance=3mm, every node/.style={draw=Ink,rounded corners=2pt,minimum width=31mm,minimum height=12mm,align=center,font=\sffamily\bfseries\small}]
+\node[fill=Light] (a) {KERNAL LOAD};
+\node[fill=Light,right=of a] (b) {TWO-BIT\\TRANSFER};
+\node[fill=Light,right=of b] (c) {XOR CHECK\\AFTER LAST BLOCK};
+\node[fill=Listing,text=Light,below=8mm of c] (d) {VALID:\\INSTALL HOOK};
+\node[fill=Light,below=8mm of b] (e) {INVALID:\\KERNAL FALLBACK};
+\draw[-stealth,line width=1.1pt,color=Signal] (a)--(b);
+\draw[-stealth,line width=1.1pt,color=Signal] (b)--(c);
+\draw[-stealth,line width=1.1pt,color=Signal] (c)--(d);
+\draw[-stealth,line width=1.1pt,color=Signal] (c.south west)++(3mm,0) -- (e.north east);
+\end{tikzpicture}
+\end{center}
+\pageend
+% 22 — CREDITS
+\pagehead{20 / CREDITS}{A lot of good work, in good company.}
+{\fontsize{9}{11}\selectfont
+Trotting Cat Manor — code, disk, and text. The original MAISEYLOAD work is dedicated to the public domain.\par
+Cover, wordmark, palette and motifs: art chick (Claude), for TCM. Original artwork; no third-party or ROM-derived art.\par
+Diagrams by Smudge (Claude), drawn with the sketchysketch pencil tools.\par
+Krill / Gunnar Ruthenberg — the studied read-loop design. The BSD-3 notice applies only to the studied material, not MAISEYLOAD itself.\par
+Shrydar — the half-step between tracks, by way of Krill's loader (v194).\par
+Michael Steil — fastboot1541 two-bit boot-stage wire. Source terms: “Do anything you want with it.” Credit is appreciated; the source header also appreciates an email about its use.\par
+tools/vicetest.py — MIT License, Copyright (c) 2026 Konstantinos Patronas.\par
+Hoshi — CC0 font used by the release reader. IBM Plex Sans and IBM Plex Mono — SIL Open Font License 1.1.\par
+Greets to Krill, Shrydar, Obliterator918, FLT, Triad, ESI, TCC, and Elk; to everyone who made the C64 scene; and to everyone who ever waited for a 1541.\par
+}
+\pageend
+% 23 — NOTICES
+\pagehead{21 / THIRD-PARTY NOTICES}{Loader by Krill}
+The drive read loop was made by studying Loader by Krill, Copyright 2022 Gunnar Ruthenberg. The BSD-3 notice below applies only to the studied material; it does not license MAISEYLOAD itself.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+\begin{enumerate}
+\item Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+\item Redistributions in binary form must reproduce the above copyright notice in an appropriate form, e.g., “Loader by Krill” displayed anywhere in the actual production itself and/or accompanying documentation contained in the official release archive or disk images.
+\item Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+\end{enumerate}
+
+{\fontsize{8.5}{10}\selectfont\raggedright THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS “AS IS” AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.\par}
+
+\vspace{2mm}
+The boot-stage wire is Michael Steil's \texttt{fastboot1541}. The source header also asks for credit and says an email about its use is appreciated.
+\pageend
+% 24 — BACK COVER
+\thispagestyle{empty}\pagecolor{Night}\color{Light}
+\vspace*{14mm}
+\begin{center}
+\includegraphics[width=.9\linewidth]{art/art-chick/out/wordmark-light.pdf}
+\vspace{12mm}
+
+\includegraphics[width=22mm]{art/art-chick/out/motif-cat-light.pdf}
+\vspace{10mm}
+
+{\sffamily\bfseries\fontsize{11}{13}\selectfont TROTTING CAT MANOR}
+\vspace{4mm}
+
+{\sffamily\fontsize{9}{11}\selectfont FAST LOAD. FAST SAVE. ORDINARY FILES.}
+\par\vspace{3mm}
+{\sffamily\fontsize{8}{10}\selectfont FOR MAISEYLOAD / TCM RELEASE v1.0}
+\end{center}
+\vfill
+\begin{center}
+{\sffamily\scriptsize A KERNAL LOAD/SAVE replacement for a 1541 at device 8, alone on the IEC bus. Other configurations use the KERNAL path or are untested.}
+\end{center}
+\end{document}

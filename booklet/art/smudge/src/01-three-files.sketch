@@ -1,0 +1,17 @@
+note 40,40 "Three ways in, one loader"
+box 40,90,360,210
+note 64,150 "MAISEYLOAD/TCM"
+note 64,215 "the boot stage:"
+note 64,250 "LOAD, RUN, done"
+box 430,90,360,210
+note 454,150 "MAISEYLOAD/HOOK"
+note 454,215 "the same loader,"
+note 454,250 "one plain PRG"
+box 820,90,360,210
+note 844,150 "MANXLOAD/TCM"
+note 844,215 "the screen stays on"
+note 844,250 "while it loads"
+note 64,350 "the one to load first"
+note 454,350 "quicker with JiffyDOS on both"
+note 844,350 "a little slower"
+note 844,385 "(SAVE still blanks)"

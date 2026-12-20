@@ -1,0 +1,19 @@
+note 40,40 "What LOAD"*",8,1 does"
+box 40,80,1100,100
+note 70,138 "1"
+note 120,138 "you type LOAD"*",8,1 and RUN"
+arrow 590,188 -> 590,250
+box 40,255,1100,100
+note 70,313 "2"
+note 120,313 "the small boot stage fast-loads and installs the loader"
+arrow 590,363 -> 590,425
+box 40,430,1100,120
+note 70,488 "3"
+note 120,488 "the loader settles into RAM: $D000-$FFFF,"
+note 120,522 "$02A7-$02FF and $0334-$033B"
+arrow 590,558 -> 590,600
+box 40,605,1100,190
+note 70,663 "4"
+note 120,663 "from now on, every LOAD and SAVE on"
+note 120,697 "device 8 is fast, with a 1541 alone on the bus."
+note 120,732 "$ stays safe and slow. RUN/STOP-RESTORE takes it out."

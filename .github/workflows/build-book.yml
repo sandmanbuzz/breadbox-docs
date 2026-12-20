@@ -40,3 +40,36 @@ jobs:
           path: build/book.pdf
           if-no-files-found: error
           retention-days: 14
+
+  booklet:
+    name: Compile MAISEYLOAD booklet
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install booklet toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y \
+            make \
+            python3 \
+            librsvg2-bin \
+            poppler-utils \
+            fonts-ibm-plex \
+            texlive-luatex \
+            texlive-latex-extra \
+            texlive-pictures
+
+      - name: Build and check booklet
+        run: make -C booklet check
+
+      - name: Upload booklet PDFs
+        uses: actions/upload-artifact@v4
+        with:
+          name: maiseyload-booklet
+          path: |
+            booklet/build/maiseyload-booklet-reader.pdf
+            booklet/build/maiseyload-booklet-print.pdf
+          if-no-files-found: error
+          retention-days: 14

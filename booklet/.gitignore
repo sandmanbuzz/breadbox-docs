@@ -1,0 +1,8 @@
+/build/
+/evidence/
+# Owner-held text (the dedication): never tracked.
+/private/
+# Derived by make_assets.py from the SVG masters; rebuilt by every build.
+/art/cover-final-*
+/art/art-chick/out/motif-cat-light.svg
+/art/**/*.pdf
