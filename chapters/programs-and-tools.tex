@@ -112,7 +112,7 @@ Run \cmd{edit} with an optional file name:
 edit /home/notes.txt
 \end{lstlisting}
 
-With a file name, the editor loads that file; without one, it starts with an empty buffer. On the standard 40-column console it uses 24 rows for text and the bottom row for status. Its in-memory text buffer is limited to 12 KB; a larger file is refused rather than silently truncated.
+With a file name, the editor loads that file; without one, it starts with an empty buffer. The editor is a full-screen text editor, not a line-oriented shell command. On the standard 40-column console it uses 39 columns across 24 rows for text and the bottom row for status. Its in-memory text buffer is limited to 12 KB; a larger file is refused rather than silently truncated.
 
 The main controls are:
 
@@ -156,7 +156,10 @@ The original small integer interpreter remains available as \cmd{basic}:
 \begin{lstlisting}
 basic
 basic /home/demo.bas
+cat /home/demo.bas | basic
 \end{lstlisting}
+
+In interactive mode, numbered lines are stored as a program. The interpreter provides integer variables \cmd{a} through \cmd{z}, each a signed 16-bit value. Its statements are \cmd{PRINT} (also \cmd{?}), \cmd{INPUT}, \cmd{LET}, \cmd{IF...THEN}, \cmd{GOTO}, \cmd{GOSUB}, \cmd{RETURN}, \cmd{FOR...TO...STEP}, \cmd{NEXT}, \cmd{END}, and \cmd{REM}; its program commands are \cmd{LIST}, \cmd{RUN}, \cmd{NEW}, \cmd{LOAD}, \cmd{SAVE}, and \cmd{BYE}. Expressions use arithmetic and comparison operators with parentheses, and the built-in functions are \cmd{RND(n)} and \cmd{ABS(n)}. Stored program text is limited to 8 KB, with up to 16 nested GOSUB calls and eight active FOR loops. Input and output use the standard streams, so a program can also be supplied through a pipe.
 
 It is a compact interpreter for integer programs. It is useful for short examples and for running existing small programs written for its limited dialect, but it is not the new compiled BASIC described in \Cref{ch:basic}. The two programs have different language features and should not be treated as interchangeable.
 
@@ -275,7 +278,14 @@ The small C-subset compiler \path{tools/cc.py} translates a restricted C-like la
 python3 tools/cc.py hello.c > hello.s
 \end{lstlisting}
 
-Copy \path{hello.s} to a Breadbox filesystem and assemble it on the C64 with \cmd{as}. The native-code backend supports a deliberately small integer-and-pointer language; its local and parameter storage is static, so it does not support recursion. It is not a standards-compliant C compiler.
+Copy \path{hello.s} to a Breadbox filesystem and assemble it on the C64 with \cmd{as}, then run the result:
+
+\begin{lstlisting}
+as /home/hello.s /home/hello
+/home/hello
+\end{lstlisting}
+
+The native-code backend supports a deliberately small integer-and-pointer language; its local and parameter storage is static, so it does not support recursion. It is not a standards-compliant C compiler.
 
 The \cmd{--pcode} backend targets the shared p-code virtual machine instead:
 
